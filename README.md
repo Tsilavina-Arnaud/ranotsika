@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RANO
 
-## Getting Started
+Sehatra nomerika ho an'ny fitantanana ny filaharana amin'ny toerana fisotro rano eto Madagasikara (Ranotsika).
 
-First, run the development server:
+## Stack
+- Next.js 16 (App Router) + TypeScript
+- PostgreSQL + Prisma
+- Auth: JWT (cookie httpOnly) + bcrypt
 
+## Fampandehanana (local)
+
+1. Mametraha PostgreSQL ary amboary `.env`:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
+# ovay DATABASE_URL sy AUTH_SECRET
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Apetraho ny base:
+```bash
+npm install
+npm run db:push
+npm run db:seed
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. Alefaso:
+```bash
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Sokafy http://localhost:3000
 
-## Learn More
+## Kaonty fitsapana (aorian'ny seed)
+- Super Admin: `0340000000` / `Admin@12345`
+- Tompon'andraikitra: `0330000000` / `Manager@12345` (voatery manova tenimiafina amin'ny fidirana voalohany)
+- Mpampiasa: `0320000000` / `User@12345`
 
-To learn more about Next.js, take a look at the following resources:
+## Script
+- `npm run dev` — dev server
+- `npm run build` — production build
+- `npm run lint` — eslint
+- `npm run db:push` — mampihatra schema Prisma
+- `npm run db:seed` — angona ohatra
+- `npm run db:studio` — Prisma Studio
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Rafitra / lalana
+- `/` pejy publiko (MG)
+- `/fidirana`, `/hisoratra-anarana`
+- `/mpampiasa` (USER)
+- `/tompon-toerana` (MANAGER)
+- `/super-admin` (SUPER_ADMIN)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Fitsipika manan-danja
+- Filaharana tokana isaky ny toerana rano isaky ny andro (RANO + tonga mivantana), araka ny filaharan'ny fidirana.
+- Numéro ticket atomika (transaction DB) + unique constraint.
+- Famandrihana: mijery sata toerana rano, famandrihana mavitrika, quota siny, laharana mavitrika tokana.
+- Fandoavana: tsy misy fanamafisana sandoka. Famindrana tanana = miandry fanamarinana admin. Adapter MVola/Airtel/Orange + webhook stubs efa eo fa mila API/keys/fifanarahana.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Inona no mbola mila fanamboarana amin'ny production
+- Fampifandraisana API Mobile Money tena izy + fanamarinana signature webhook + idempotence.
+- OTP SMS / reset tenimiafina / upload porofon-kandoavana.
+- Fampandrenesana SMS/WhatsApp/push tena izy.
+- Fanavaozana fotoana tena izy (SSE/WebSocket) ho an'ny filaharana.
+- Tests automatisés (concurrence réservation, RBAC, paiement).
+- Rate-limit zaraina (Redis) ho an'ny multi-instance.
+- Sary/grafika statistika amin'ny dashboard admin.
+- Backup/monitoring/deploiement.

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="RANOTSIKA">
+  <title>RANOTSIKA</title>
+  <g transform="translate(20 22)">
+    <path d="M128 8C128 8 40 118 40 174a88 88 0 0 0 176 0C216 118 128 8 128 8Z" fill="#0755C9"/>
+    <path d="M128 8C128 8 40 118 40 174a88 88 0 0 0 48 78 88 88 0 0 1 40-162C114 65 128 8 128 8Z" fill="#063B91" opacity=".28"/>
+    <path d="M128 8C128 8 216 118 216 174a88 88 0 0 1-20 56 86 86 0 0 0-68-142C128 68 128 8 128 8Z" fill="#2386F5" opacity=".65"/>
+    <path d="M128 108c-30 35-50 61-50 82a50 50 0 0 0 100 0c0-21-20-47-50-82Z" fill="#FFC928"/>
+    <path d="M96 198c6 12 17 19 30 21" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <text x="278" y="192" font-family="Inter, Arial, sans-serif" font-size="126" font-weight="800" letter-spacing="-5" fill="#082B63">RANOTSIKA</text>
+  <rect x="280" y="216" width="292" height="8" rx="4" fill="#FFC928"/>
+  <rect x="584" y="216" width="226" height="8" rx="4" fill="#2386F5"/>
+</svg>
