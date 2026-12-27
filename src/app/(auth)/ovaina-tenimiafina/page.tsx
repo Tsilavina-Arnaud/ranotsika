@@ -10,7 +10,7 @@ export default function ChangePasswordPage() {
       <CardHeader>
         <CardTitle className="text-2xl tracking-[-0.03em]">Ovaina ny tenimiafinao</CardTitle>
         <CardDescription>
-          Ilaina ny tenimiafina vaovao alohan&apos;ny hidirana amin&apos;ny sehatra.
+          Ilaina ny tenimiafina vaovao alohan’ny hidirana amin’ny sehatra.
         </CardDescription>
       </CardHeader>
       <CardContent>

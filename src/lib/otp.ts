@@ -1,10 +1,14 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { NotificationType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { env } from "@/lib/env";
+import { dispatchLatestNotifications } from "./realtime/notifications";
 
 export type OtpPurpose = "VERIFY_ACCOUNT" | "RESET_PASSWORD";
 
-const ttlMs = 10 * 60 * 1000;
+const ttlMs = 5 * 60 * 1000;
+const maxAttempts = 5;
+const resendCooldownMs = 60 * 1000;
 
 function hashOtp(code: string, salt: string) {
   return createHash("sha256").update(`${salt}:${code}`).digest("hex");
@@ -12,51 +16,90 @@ function hashOtp(code: string, salt: string) {
 
 function notificationFor(purpose: OtpPurpose): { type: NotificationType; titleMg: string; messageMg: string } {
   if (purpose === "RESET_PASSWORD") {
-    return { type: "SYSTEM", titleMg: "Kaody hamerenana tenimiafina", messageMg: "Nisy kaody fanamarinana nalefa. Manka any amin'ny pejy hamerenana tenimiafina." };
+    return { type: "PASSWORD_RESET", titleMg: "Kaody hamerenana tenimiafina", messageMg: "Ny kaody dia voatahiry ao amin'ny hetsika. Adio azo jerena eto ny /app/fampandrenesana." };
   }
-  return { type: "REGISTRATION", titleMg: "Kaody fanamarinana kaonty", messageMg: "Nisy kaody fanamarinana nalefa hanamarina ny laharan-telefaonao." };
+  return { type: "REGISTRATION", titleMg: "Kaody fanamarinana kaonty", messageMg: "Ny kaody dia voatahiry ao amin'ny hetsika. Adio azo jerena eto ny /app/fampandrenesana." };
+}
+
+type OtpToken = { id: string; salt: string; tokenHash: string; attemptCount: number; maxAttempts: number; lastSentAt: Date };
+
+async function getLatest(userId: string, purpose: OtpPurpose): Promise<OtpToken | null> {
+  if (purpose === "RESET_PASSWORD") {
+    return (await prisma.passwordResetToken.findFirst({ where: { userId, consumedAt: null }, orderBy: { createdAt: "desc" } })) as OtpToken | null;
+  }
+  return (await prisma.verificationToken.findFirst({ where: { userId, consumedAt: null }, orderBy: { createdAt: "desc" } })) as OtpToken | null;
 }
 
 export async function issueOtp(userId: string, phone: string, purpose: OtpPurpose) {
+  const existing = await getLatest(userId, purpose);
+  if (existing && existing.lastSentAt.getTime() > Date.now() - resendCooldownMs) {
+    return { ok: false as const, reason: "COOLDOWN" as const, retryAfterMs: resendCooldownMs - (Date.now() - existing.lastSentAt.getTime()) };
+  }
+
   const code = String(randomInt(100000, 1000000));
   const salt = randomUUID();
   const expiresAt = new Date(Date.now() + ttlMs);
+  const template = notificationFor(purpose);
 
+  const startedAt = new Date();
   await prisma.$transaction(async (tx) => {
     if (purpose === "RESET_PASSWORD") {
       await tx.passwordResetToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date() } });
-      await tx.passwordResetToken.create({ data: { userId, salt, tokenHash: hashOtp(code, salt), expiresAt } });
+      await tx.passwordResetToken.create({ data: { userId, salt, tokenHash: hashOtp(code, salt), expiresAt, maxAttempts, lastSentAt: new Date() } });
     } else {
       await tx.verificationToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date() } });
-      await tx.verificationToken.create({ data: { userId, salt, tokenHash: hashOtp(code, salt), expiresAt } });
+      await tx.verificationToken.create({ data: { userId, salt, tokenHash: hashOtp(code, salt), expiresAt, maxAttempts, lastSentAt: new Date() } });
     }
-    const template = notificationFor(purpose);
-    await tx.notification.create({ data: { userId, type: template.type, titleMg: template.titleMg, messageMg: template.messageMg } });
-  });
 
-  if (process.env.NODE_ENV !== "production") return { code, expiresAt };
+    await tx.notification.create({
+      data: {
+        userId,
+        type: template.type,
+        titleMg: template.titleMg,
+        messageMg: template.messageMg,
+      },
+    });
 
-  const webhook = process.env.SMS_WEBHOOK_URL;
-  if (!webhook) throw new Error("Tsy misy fomba fanaterana kaody voapetraka.");
-  const response = await fetch(webhook, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.SMS_WEBHOOK_TOKEN ?? ""}` },
-    body: JSON.stringify({ phone, code, purpose }),
+    await tx.notificationOutbox.create({
+      data: {
+        userId,
+        channel: "SMS",
+        eventType: purpose,
+        payload: {
+          titleMg: template.titleMg,
+          messageMg: `Ny kaody: ${code}`,
+          target: phone,
+          otp: true,
+        } as never,
+      },
+    });
   });
-  if (!response.ok) throw new Error("Tsy afaka nalefa ny kaody.");
-  return { code: null, expiresAt };
+  await dispatchLatestNotifications(userId, startedAt);
+
+  const exposeDevCode = env.APP_ENV !== "production" && env.OTP_DEV_EXPOSE === true;
+  return { ok: true as const, code: exposeDevCode ? code : null, expiresAt, phone };
 }
 
 export async function consumeOtp(userId: string, code: string, purpose: OtpPurpose) {
-  if (purpose === "RESET_PASSWORD") {
-    const token = await prisma.passwordResetToken.findFirst({ where: { userId, consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
-    if (!token || token.tokenHash !== hashOtp(code, token.salt)) return false;
-    await prisma.passwordResetToken.update({ where: { id: token.id }, data: { consumedAt: new Date() } });
-    return true;
+  const token = await getLatest(userId, purpose);
+  if (!token) return { ok: false as const, reason: "INVALID" as const };
+  if (token.attemptCount >= token.maxAttempts) {
+    await markConsumed(purpose, token.id);
+    return { ok: false as const, reason: "MAX_ATTEMPTS" as const };
   }
 
-  const token = await prisma.verificationToken.findFirst({ where: { userId, consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
-  if (!token || token.tokenHash !== hashOtp(code, token.salt)) return false;
-  await prisma.verificationToken.update({ where: { id: token.id }, data: { consumedAt: new Date() } });
-  return true;
+  const valid = token.tokenHash === hashOtp(code, token.salt);
+  if (!valid) {
+    if (purpose === "RESET_PASSWORD") await prisma.passwordResetToken.update({ where: { id: token.id }, data: { attemptCount: { increment: 1 } } });
+    else await prisma.verificationToken.update({ where: { id: token.id }, data: { attemptCount: { increment: 1 } } });
+    return { ok: false as const, reason: "INVALID" as const };
+  }
+
+  await markConsumed(purpose, token.id);
+  return { ok: true as const };
+}
+
+async function markConsumed(purpose: OtpPurpose, id: string) {
+  if (purpose === "RESET_PASSWORD") await prisma.passwordResetToken.update({ where: { id }, data: { consumedAt: new Date() } });
+  else await prisma.verificationToken.update({ where: { id }, data: { consumedAt: new Date() } });
 }

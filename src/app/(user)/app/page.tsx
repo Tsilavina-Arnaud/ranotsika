@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { Bell, CalendarDays, Droplets, MapPin, Plus, TicketCheck } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { activeSubscriptionWhere } from "@/lib/subscriptions";
 import { displayTicketNumber, serviceDayStart } from "@/lib/format";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 import { PageHeader, SectionHeading, StatCard } from "@/components/shared/page";
 import { TicketCard } from "@/components/queue/ticket-card";
+import { QueueLive } from "@/components/queue/queue-live";
 import { EmptyState } from "@/components/ui/feedback";
 import { buttonStyles } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +24,7 @@ export default async function UserDashboardPage() {
   const queueDate = await serviceDayStart();
   const [subscription, activeEntry, waterPoints, unreadCount] = await Promise.all([
     prisma.subscription.findFirst({
-      where: { userId: session.id, status: "ACTIVE", endsAt: { gte: new Date() } },
+      where: activeSubscriptionWhere(session.id),
       include: { plan: true },
       orderBy: { createdAt: "desc" },
     }),
@@ -33,6 +35,7 @@ export default async function UserDashboardPage() {
     }),
     prisma.waterPoint.findMany({
       where: {
+        deletedAt: null,
         status: "ACTIVE",
         ...(session.fokontany ? { fokontany: session.fokontany } : {}),
       },
@@ -77,8 +80,8 @@ export default async function UserDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Famandrihana"
-          value={subscription?.plan.nameMg ?? "MAIMAIM-POANA"}
-          hint={subscription?.plan.monthlyQuota == null ? "Famandrihana tsy voafetra" : `Sisa: ${subscription.remainingReservations ?? 0} / ${subscription.plan.monthlyQuota}`}
+          value={subscription?.plan.nameMg ?? "Famandrihana tsy voafetra"}
+          hint={subscription ? (subscription.plan.monthlyQuota == null ? "Mandra-pahalany ny isa famandrihana" : `Sisa: ${subscription.remainingReservations ?? 0} / ${subscription.plan.monthlyQuota}`) : "Tsy misy famandrihana voafetra"}
           icon={<TicketCheck className="h-4 w-4" />}
         />
         <StatCard
@@ -104,7 +107,7 @@ export default async function UserDashboardPage() {
 
       {activeEntry ? (
         <section>
-          <SectionHeading title="Ny laharanao anio" description="Asehoy ny kaody eto amin&apos;ny toerana fakana rano." />
+          <SectionHeading title="Ny laharanao anio" description="Asehoy ny kaody eto amin’ny toerana fakana rano." action={<QueueLive waterPointId={activeEntry.waterPointId} />} />
           <div className="mt-5">
             <TicketCard
               ticketCode={activeEntry.ticketCode}
@@ -124,7 +127,7 @@ export default async function UserDashboardPage() {
       <section>
         <SectionHeading
           title="Toerana fakana rano"
-          description={session.fokontany ? `Toerana ao amin&apos;ny fokontanin&apos;ny ${session.fokontany}.` : "Toerana misokatra ho an&apos;ny rehetra."}
+          description={session.fokontany ? `Toerana ao amin’ny fokontanin’ny ${session.fokontany}.` : "Toerana misokatra ho an’ny rehetra."}
           action={
             <Link href="/app/toerana-fakana-rano" className={buttonStyles({ variant: "secondary", size: "sm" })}>
               Jereo rehetra

@@ -41,3 +41,24 @@ export const TERMINAL_ENTRY_STATUSES: QueueEntryStatus[] = [
 export function isActiveStatus(status: string) {
   return ACTIVE_ENTRY_STATUSES.includes(status as QueueEntryStatus);
 }
+
+export async function refundEntryQuota(tx: TxClient, entry: { id: string; userId: string | null; subscriptionId: string | null; status: string }) {
+  if (!entry.userId || !entry.subscriptionId) return 0;
+  const result = await tx.subscription.updateMany({
+    where: { id: entry.subscriptionId, status: "ACTIVE", remainingReservations: { gt: 0 } },
+    data: { remainingReservations: { increment: 1 } },
+  });
+  return result.count;
+}
+
+export const TRANSITION_SOURCE_STATUSES = {
+  CALL: ["WAITING", "APPROACHING"],
+  APPROACH: ["WAITING", "NOTIFIED", "NOTIFYING"],
+  PRESENT: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING"],
+  SERVING: ["PRESENT"],
+  DONE: ["SERVING"],
+  ABSENT: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING", "PRESENT"],
+  CANCEL: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING", "PRESENT"],
+} as const;
+
+export type QueueAction = keyof typeof TRANSITION_SOURCE_STATUSES;

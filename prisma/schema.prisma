@@ -24,6 +24,11 @@ enum WaterPointStatus {
   TEMP_CLOSED
 }
 
+enum WaterPointKind {
+  WATER_POINT
+  PUMP
+}
+
 enum SubscriptionPlanCode {
   FREE
   PLUS
@@ -39,10 +44,15 @@ enum SubscriptionStatus {
 
 enum PaymentStatus {
   PENDING
+  PROCESSING
+  PENDING_REVIEW
+  SUCCESS
+  FAILED
+  EXPIRED
+  CANCELLED
+  REJECTED
   VERIFYING
   CONFIRMED
-  REJECTED
-  EXPIRED
   REFUNDED
 }
 
@@ -78,6 +88,7 @@ enum QueueEntrySource {
 enum NotificationType {
   REGISTRATION
   RESERVATION_CONFIRMED
+  RESERVATION_CANCELLED
   TICKET_ASSIGNED
   TURN_APPROACHING
   COME_NOW
@@ -85,10 +96,27 @@ enum NotificationType {
   TICKET_DONE
   TICKET_ABSENT
   SUBSCRIPTION_EXPIRING
+  SUBSCRIPTION_ACTIVATED
+  SUBSCRIPTION_EXPIRED
   PAYMENT_RECEIVED
   PAYMENT_CONFIRMED
   PAYMENT_REJECTED
+  PAYMENT_PENDING
+  PAYMENT_FAILED
+  PASSWORD_RESET
+  QUEUE_POSITION_CHANGED
+  QUEUE_OPENED
+  WATER_POINT_CLOSED
+  MESSAGE_RECEIVED
+  ANNOUNCEMENT
+  PROFILE_UPDATED
   SYSTEM
+}
+
+enum ConversationType {
+  DIRECT
+  SUPPORT
+  ANNOUNCEMENT
 }
 
 model User {
@@ -122,9 +150,17 @@ model User {
   sessions           Session[]
   verificationTokens VerificationToken[]
   passwordResetTokens PasswordResetToken[]
+  notificationOutbox NotificationOutbox[]
+  notificationPreference NotificationPreference?
+  conversationParticipants ConversationParticipant[]
+  sentMessages         Message[]
+  messageReads         MessageRead[]
+  uploadedPaymentProofs PaymentProof[]
 
   @@index([role, status])
   @@index([fokontany, neighborhood])
+  @@index([status, deletedAt, fullName])
+  @@index([status, deletedAt, phone])
 }
 
 model Session {
@@ -140,29 +176,35 @@ model Session {
 }
 
 model VerificationToken {
-  id        String    @id @default(cuid())
-  userId    String
-  salt      String
-  tokenHash String    @unique
-  expiresAt DateTime
-  consumedAt DateTime?
-  createdAt DateTime  @default(now())
+  id           String    @id @default(cuid())
+  userId       String
+  salt         String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  attemptCount Int       @default(0)
+  maxAttempts  Int       @default(5)
+  lastSentAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
 }
 
 model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
-  salt      String
-  tokenHash String    @unique
-  expiresAt DateTime
-  consumedAt DateTime?
-  createdAt DateTime  @default(now())
+  id           String    @id @default(cuid())
+  userId       String
+  salt         String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  attemptCount Int       @default(0)
+  maxAttempts  Int       @default(5)
+  lastSentAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
 }
@@ -172,6 +214,7 @@ model WaterPoint {
   name               String
   slug               String?          @unique
   description        String?
+  kind               WaterPointKind   @default(WATER_POINT)
   managerPhone       String?
   address            String
   region             String
@@ -196,6 +239,8 @@ model WaterPoint {
   managers           WaterPointManager[]
   queues             Queue[]
   queueEntries       QueueEntry[]
+  payments           Payment[]
+  conversations      Conversation[]
 
   @@index([fokontany, neighborhood, status])
 }
@@ -218,7 +263,7 @@ model SubscriptionPlan {
   nameMg        String
   priceAriary   Int
   monthlyQuota  Int?
-  durationDays  Int                  @default(30)
+  durationDays  Int?                 @default(30)
   descriptionMg String
   isActive      Boolean              @default(true)
   createdAt     DateTime             @default(now())
@@ -245,6 +290,7 @@ model Subscription {
   plan           SubscriptionPlan   @relation(fields: [planId], references: [id])
   assignedBy     User?              @relation("AssignedBySubscriptions", fields: [assignedById], references: [id])
   payments       Payment[]
+  queueEntries   QueueEntry[]
 
   @@index([userId, status, endsAt])
 }
@@ -287,9 +333,11 @@ model QueueEntry {
   absentAt        DateTime?
   canceledAt      DateTime?
   notes           String?
+  subscriptionId String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
+  subscription    Subscription?    @relation(fields: [subscriptionId], references: [id])
   queue           Queue            @relation(fields: [queueId], references: [id], onDelete: Cascade)
   waterPoint      WaterPoint       @relation(fields: [waterPointId], references: [id], onDelete: Cascade)
   user            User?            @relation("UserQueueEntries", fields: [userId], references: [id])
@@ -299,6 +347,7 @@ model QueueEntry {
   @@unique([queueId, ticketCode])
   @@index([waterPointId, createdAt])
   @@index([userId, status])
+  @@index([userId, waterPointId])
   @@index([queueId, status, ticketNumber])
 }
 
@@ -310,7 +359,13 @@ model Payment {
   amountAriary      Int
   method            PaymentMethod
   status            PaymentStatus @default(PENDING)
+  reference         String        @unique
   externalReference String?
+  externalReferenceNormalized String?
+  cashPointName     String?
+  transferDate      DateTime?
+  waterPointId      String?
+  providerReference String?
   senderPhone       String?
   proofUrl          String?
   providerPayload   Json?
@@ -323,10 +378,17 @@ model Payment {
   user              User          @relation("UserPayments", fields: [userId], references: [id], onDelete: Cascade)
   subscription      Subscription? @relation(fields: [subscriptionId], references: [id])
   plan              SubscriptionPlan @relation(fields: [planId], references: [id])
+  waterPoint        WaterPoint?   @relation(fields: [waterPointId], references: [id])
   reviewedBy        User?         @relation("ReviewedPayments", fields: [reviewedById], references: [id])
+  attempts          PaymentAttempt[]
+  webhookEvents     PaymentWebhookEvent[]
+  proofs            PaymentProof[]
 
   @@index([userId, status, createdAt])
   @@index([externalReference])
+  @@index([providerReference])
+  @@index([waterPointId, status])
+  @@unique([method, externalReferenceNormalized])
 }
 
 model Notification {
@@ -340,8 +402,116 @@ model Notification {
   createdAt DateTime         @default(now())
 
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outbox    NotificationOutbox[]
 
   @@index([userId, isRead, createdAt])
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  DEAD
+}
+
+enum NotificationChannel {
+  SMS
+  WHATSAPP
+  PUSH
+  INTERNAL
+}
+
+model NotificationOutbox {
+  id             String             @id @default(cuid())
+  notificationId String?
+  userId         String?
+  channel        NotificationChannel
+  eventType      String
+  payload        Json
+  status         OutboxStatus       @default(PENDING)
+  attempts       Int                @default(0)
+  maxAttempts    Int                @default(5)
+  nextAttemptAt  DateTime           @default(now())
+  lastError      String?
+  processedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  notification   Notification?      @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  user           User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  logs           NotificationLog[]
+
+  @@unique([notificationId, channel])
+  @@index([status, nextAttemptAt])
+  @@index([eventType, createdAt])
+}
+
+model NotificationLog {
+  id         String             @id @default(cuid())
+  outboxId   String
+  channel    NotificationChannel
+  provider   String
+  status     String
+  target     String?
+  response   Json?
+  error      String?
+  createdAt  DateTime           @default(now())
+
+  outbox     NotificationOutbox @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+
+  @@index([outboxId, createdAt])
+}
+
+model PaymentAttempt {
+  id                String        @id @default(cuid())
+  paymentId         String
+  provider          PaymentMethod
+  status            PaymentStatus @default(PENDING)
+  providerReference String?
+  requestPayload    Json?
+  responsePayload   Json?
+  createdAt         DateTime      @default(now())
+
+  payment           Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+}
+
+model PaymentWebhookEvent {
+  id                String        @id @default(cuid())
+  paymentId         String?
+  provider          PaymentMethod
+  eventId           String
+  reference         String?
+  signature         String?
+  payload           Json
+  status            String        @default("RECEIVED")
+  processingError   String?
+  processedAt       DateTime?
+  createdAt         DateTime      @default(now())
+
+  payment           Payment?      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventId])
+  @@index([reference])
+  @@index([createdAt])
+}
+
+model PaymentProof {
+  id           String   @id @default(cuid())
+  paymentId    String
+  uploadedById String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  createdAt    DateTime @default(now())
+
+  payment      Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
 }
 
 model AuditLog {
@@ -359,10 +529,109 @@ model AuditLog {
   @@index([actorId, createdAt])
 }
 
+model ContactMessage {
+  id         String   @id @default(cuid())
+  fullName   String
+  phone      String
+  subject    String
+  message    String
+  status     String   @default("NEW")
+  createdAt  DateTime @default(now())
+  readAt     DateTime?
+
+  @@index([status, createdAt])
+}
+
 model PlatformSetting {
   id        String   @id @default(cuid())
   key       String   @unique
   value     Json
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
+}
+
+model NotificationPreference {
+  id                         String   @id @default(cuid())
+  userId                     String   @unique
+  inAppEnabled               Boolean  @default(true)
+  soundEnabled               Boolean  @default(true)
+  desktopEnabled             Boolean  @default(true)
+  messageNotificationsEnabled Boolean @default(true)
+  announcementEnabled        Boolean  @default(true)
+  queueNotificationsEnabled  Boolean  @default(true)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id                String           @id @default(cuid())
+  key               String?          @unique
+  type              ConversationType @default(DIRECT)
+  titleMg           String?
+  waterPointId      String?
+  createdById       String?
+  lastMessageAt     DateTime?
+  lastMessagePreview String?
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  waterPoint   WaterPoint?              @relation(fields: [waterPointId], references: [id], onDelete: SetNull)
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([type, isActive, lastMessageAt])
+  @@index([waterPointId, isActive])
+}
+
+model ConversationParticipant {
+  id               String    @id @default(cuid())
+  conversationId   String
+  userId           String
+  joinedAt         DateTime  @default(now())
+  lastReadAt       DateTime?
+  lastReadMessageId String?
+  notificationMuted Boolean  @default(false)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, lastReadAt])
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  clientNonce    String?
+  deliveredAt    DateTime?
+  deletedAt      DateTime?
+  metadata       Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  reads        MessageRead[]
+
+  @@unique([conversationId, senderId, clientNonce])
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+model MessageRead {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, readAt])
 }

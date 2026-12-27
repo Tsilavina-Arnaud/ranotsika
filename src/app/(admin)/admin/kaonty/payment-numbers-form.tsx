@@ -29,7 +29,7 @@ export function PaymentNumbersForm({ numbers }: { numbers: PaymentNumbers }) {
         {pending ? "Fitehirizana..." : "Tehirizo ny laharana"}
       </Button>
       <p className="text-xs leading-5 text-muted">
-        Ireo laharana ireo no aseho amin&apos;ny mpampiasa rehefa mividy famandrihana. Tsy misy fanamarinana mandeva ho azy.
+        Ireo laharana ireo no aseho amin’ny mpampiasa rehefa mividy famandrihana. Tsy misy fanamarinana mandeva ho azy.
       </p>
     </form>
   );

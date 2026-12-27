@@ -14,8 +14,8 @@ export default async function WaterPointsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
       <PageHeader
-        title="Toerana fakana rano"
-        description="Karohy ny toerana akaiky anao, jereo ny fisokafana sy ny filaharana anio. Tsy voatery ny fametrahana toerana."
+        title="Toerana rano"
+        description="Karohy ny toerana akaiky anao, jereo ny fisokafana sy ny filaharana anio."
       />
       <div className="mt-8">
         <WaterPointExplorer points={points} regions={regions} districts={districts} />

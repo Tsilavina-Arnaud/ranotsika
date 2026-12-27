@@ -1,3 +1,5 @@
+export const instant = false;
+
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResetPasswordForm } from "./password-form";

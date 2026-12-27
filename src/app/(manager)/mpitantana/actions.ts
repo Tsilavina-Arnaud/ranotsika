@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { NotificationType, QueueEntrySource, QueueEntryStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getOrCreateTodayQueue, serviceDayStart, ticketCodeFor } from "@/lib/queue";
+import { getOrCreateTodayQueue, serviceDayStart, ticketCodeFor, refundEntryQuota } from "@/lib/queue";
+import { publishQueueEvent } from "@/lib/events";
+import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
+import { mgPhoneRegex, normalizeMgPhone } from "@/lib/validation";
 
 export type PhysicalState = { error?: string; success?: string };
 
@@ -32,9 +35,10 @@ export async function addPhysicalClientAction(_: PhysicalState, formData: FormDa
   const manager = await requireManager();
   const waterPointId = String(formData.get("waterPointId") || "");
   const physicalName = String(formData.get("physicalName") || "").trim() || "Mpanjifa tonga";
-  const physicalPhone = String(formData.get("physicalPhone") || "").trim() || null;
+  const physicalPhone = normalizeMgPhone(String(formData.get("physicalPhone") || "").trim()) || null;
+  if (physicalPhone && !mgPhoneRegex.test(physicalPhone)) return { error: "Laharan-telefaona tsy mety." };
   const parsed = Number(formData.get("containersCount") || 1);
-  if (!Number.isInteger(parsed) || parsed < 1) return { error: "Isan&apos;ny siny tsy mety." };
+  if (!Number.isInteger(parsed) || parsed < 1) return { error: "Isan’ny siny tsy mety." };
 
   await assertManagerOwns(manager.id, waterPointId);
   const point = await prisma.waterPoint.findUnique({ where: { id: waterPointId } });
@@ -54,7 +58,7 @@ export async function addPhysicalClientAction(_: PhysicalState, formData: FormDa
       const ticketNumber = fresh.nextTicketNo - 1;
       const ticketCode = await ticketCodeFor(fresh.queueDate, ticketNumber);
 
-      await tx.queueEntry.create({
+      const createdEntry = await tx.queueEntry.create({
         data: {
           queueId: queue.id,
           waterPointId,
@@ -74,7 +78,7 @@ export async function addPhysicalClientAction(_: PhysicalState, formData: FormDa
           actorId: manager.id,
           action: "ADD_PHYSICAL_CLIENT",
           entityType: "QueueEntry",
-          entityId: queue.id,
+          entityId: createdEntry.id,
           details: { waterPointId, ticketNumber, ticketCode, containersCount: parsed } as never,
         },
       });
@@ -90,6 +94,7 @@ export async function addPhysicalClientAction(_: PhysicalState, formData: FormDa
 
 type StatusAction = {
   status: QueueEntryStatus;
+  from: QueueEntryStatus[];
   notification?: NotificationType;
   titleMg?: string;
   messageMg?: string;
@@ -99,6 +104,7 @@ type StatusAction = {
 const transitions: Record<string, StatusAction> = {
   CALL: {
     status: QueueEntryStatus.NOTIFIED,
+    from: ["WAITING", "APPROACHING"],
     notification: "TICKET_CALLED",
     titleMg: "Antsoina ny laharanao",
     messageMg: "Manatona ny toerana fakana rano izao.",
@@ -106,12 +112,14 @@ const transitions: Record<string, StatusAction> = {
   },
   APPROACH: {
     status: QueueEntryStatus.APPROACHING,
+    from: ["WAITING", "NOTIFIED", "NOTIFYING"],
     notification: "TURN_APPROACHING",
-    titleMg: "Eo akaikin&apos;ny anjarao ianao",
+    titleMg: "Eo akaikin’ny anjarao ianao",
     messageMg: "Miomàna hanatona ny toerana fakana rano.",
   },
   PRESENT: {
     status: QueueEntryStatus.PRESENT,
+    from: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING"],
     notification: "COME_NOW",
     titleMg: "Tonga ianao",
     messageMg: "Voamarina ny fahatongavanao.",
@@ -119,10 +127,12 @@ const transitions: Record<string, StatusAction> = {
   },
   SERVING: {
     status: QueueEntryStatus.SERVING,
+    from: ["PRESENT"],
     field: "serviceStartedAt",
   },
   DONE: {
     status: QueueEntryStatus.COMPLETED,
+    from: ["SERVING"],
     notification: "TICKET_DONE",
     titleMg: "Vita ny laharanao",
     messageMg: "Vita soa aman-tsara ny fakana rano.",
@@ -130,6 +140,7 @@ const transitions: Record<string, StatusAction> = {
   },
   ABSENT: {
     status: QueueEntryStatus.SKIPPED,
+    from: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING", "PRESENT"],
     notification: "TICKET_ABSENT",
     titleMg: "Tsy voamarina ny fahatongavanao",
     messageMg: "Nafindra ho tsy tonga ny laharanao.",
@@ -137,6 +148,7 @@ const transitions: Record<string, StatusAction> = {
   },
   CANCEL: {
     status: QueueEntryStatus.CANCELLED,
+    from: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING", "PRESENT"],
     titleMg: "Nofoanana ny laharanao",
     messageMg: "Nofoanana ny laharanao androany.",
     field: "canceledAt",
@@ -155,14 +167,19 @@ export async function updateQueueEntryStatusAction(formData: FormData) {
   await assertManagerOwns(manager.id, entry.waterPointId);
 
   const now = new Date();
+  const startedAt = new Date();
+  let refunded = 0;
+  let affectedUserIds: string[] = [];
   await prisma.$transaction(async (tx) => {
-    await tx.queueEntry.update({
-      where: { id: entryId },
+    const updated = await tx.queueEntry.updateMany({
+      where: { id: entryId, status: { in: transition.from } },
       data: {
         status: transition.status,
         ...(transition.field ? { [transition.field]: now } : {}),
       },
     });
+    if (updated.count === 0) return;
+    if (transition.status === "CANCELLED") refunded = await refundEntryQuota(tx, entry);
     if (entry.userId && transition.notification) {
       await tx.notification.create({
         data: {
@@ -174,17 +191,44 @@ export async function updateQueueEntryStatusAction(formData: FormData) {
         },
       });
     }
+    if (["CANCELLED", "SKIPPED", "ABSENT"].includes(transition.status)) {
+      const waiting = await tx.queueEntry.findMany({
+        where: {
+          queueId: entry.queueId,
+          id: { not: entryId },
+          userId: { not: null },
+          status: { in: [QueueEntryStatus.WAITING, QueueEntryStatus.NOTIFIED, QueueEntryStatus.APPROACHING] },
+          ticketNumber: { gt: entry.ticketNumber },
+        },
+        select: { userId: true },
+      });
+      const userIds = [...new Set(waiting.map((w) => w.userId!).filter(Boolean))];
+      affectedUserIds = userIds;
+      if (userIds.length > 0) {
+        await tx.notification.createMany({
+          data: userIds.map((userId) => ({
+            userId,
+            type: "QUEUE_POSITION_CHANGED",
+            titleMg: "Nandroso ny laharanao",
+            messageMg: `Nandroso ny laharanao ao amin’ny ${entry.waterPoint.name}.`,
+            metadata: { waterPointId: entry.waterPointId, entryId },
+          })),
+        });
+      }
+    }
     await tx.auditLog.create({
       data: {
         actorId: manager.id,
         action: `QUEUE_${action}`,
         entityType: "QueueEntry",
         entityId: entryId,
-        details: { from: entry.status, to: transition.status } as never,
+        details: { from: entry.status, to: transition.status, refunded } as never,
       },
     });
   });
-
+  const targets = [...new Set([...(entry.userId ? [entry.userId] : []), ...affectedUserIds])];
+  for (const userId of targets) await dispatchLatestNotifications(userId, startedAt);
+  await publishQueueEvent({ type: "QUEUE_UPDATED", waterPointId: entry.waterPointId, payload: { entryId, status: transition.status } });
   revalidateManager(entry.waterPointId);
 }
 
@@ -193,8 +237,11 @@ export async function callNextAction(formData: FormData) {
   const waterPointId = String(formData.get("waterPointId") || "");
   await assertManagerOwns(manager.id, waterPointId);
   const queueDate = await serviceDayStart();
-  const queue = await prisma.queue.findUnique({ where: { waterPointId_queueDate: { waterPointId, queueDate } } });
-  if (!queue) return;
+  const queue = await prisma.queue.upsert({
+    where: { waterPointId_queueDate: { waterPointId, queueDate } },
+    create: { waterPointId, queueDate, isOpen: true, nextTicketNo: 1 },
+    update: {},
+  });
 
   const next = await prisma.queueEntry.findFirst({
     where: { queueId: queue.id, status: { in: [QueueEntryStatus.WAITING, QueueEntryStatus.APPROACHING] } },
@@ -202,11 +249,14 @@ export async function callNextAction(formData: FormData) {
   });
   if (!next) return;
 
+  const claimed = await prisma.queueEntry.updateMany({
+    where: { id: next.id, status: { in: [QueueEntryStatus.WAITING, QueueEntryStatus.APPROACHING] } },
+    data: { status: QueueEntryStatus.NOTIFIED, calledAt: new Date() },
+  });
+  if (claimed.count === 0) return;
+
+  const startedAt = new Date();
   await prisma.$transaction(async (tx) => {
-    await tx.queueEntry.update({
-      where: { id: next.id },
-      data: { status: QueueEntryStatus.NOTIFIED, calledAt: new Date() },
-    });
     if (next.userId) {
       await tx.notification.create({
         data: {
@@ -218,7 +268,18 @@ export async function callNextAction(formData: FormData) {
         },
       });
     }
+    await tx.auditLog.create({
+      data: {
+        actorId: manager.id,
+        action: "QUEUE_CALL",
+        entityType: "QueueEntry",
+        entityId: next.id,
+        details: { ticketCode: next.ticketCode } as never,
+      },
+    });
   });
+  if (next.userId) await dispatchLatestNotifications(next.userId, startedAt);
+  await publishQueueEvent({ type: "TICKET_CALLED", waterPointId, payload: { entryId: next.id, ticketCode: next.ticketCode } });
   revalidateManager(waterPointId);
 }
 
@@ -228,7 +289,42 @@ export async function toggleQueueOpenAction(formData: FormData) {
   const open = String(formData.get("open") || "") === "true";
   await assertManagerOwns(manager.id, waterPointId);
   const queueDate = await serviceDayStart();
-  const queue = await prisma.queue.findUnique({ where: { waterPointId_queueDate: { waterPointId, queueDate } } });
-  if (queue) await prisma.queue.update({ where: { id: queue.id }, data: { isOpen: open } });
+  const queue = await prisma.queue.upsert({
+    where: { waterPointId_queueDate: { waterPointId, queueDate } },
+    create: { waterPointId, queueDate, isOpen: open, nextTicketNo: 1 },
+    update: { isOpen: open },
+  });
+  const startedAt = new Date();
+  if (!open) {
+    const active = await prisma.queueEntry.findMany({
+      where: { queueId: queue.id, userId: { not: null }, status: { in: [QueueEntryStatus.WAITING, QueueEntryStatus.NOTIFIED, QueueEntryStatus.NOTIFYING, QueueEntryStatus.APPROACHING, QueueEntryStatus.PRESENT] } },
+      select: { userId: true },
+      distinct: ["userId"],
+    });
+    const userIds = active.map((a) => a.userId!).filter(Boolean);
+    if (userIds.length > 0) {
+      const wp = await prisma.waterPoint.findUnique({ where: { id: waterPointId }, select: { name: true } });
+      await prisma.notification.createMany({
+        data: userIds.map((userId) => ({
+          userId,
+          type: "WATER_POINT_CLOSED",
+          titleMg: "Filaharana mikatona",
+          messageMg: `Mikatona ny filaharana ao amin’ny ${wp?.name ?? "toerana fakana rano"}.`,
+          metadata: { waterPointId, queueId: queue.id },
+        })),
+      });
+      for (const userId of userIds) await dispatchLatestNotifications(userId, startedAt);
+    }
+  }
+  await prisma.auditLog.create({
+    data: {
+      actorId: manager.id,
+      action: open ? "QUEUE_OPEN" : "QUEUE_CLOSE",
+      entityType: "Queue",
+      entityId: queue.id,
+      details: { waterPointId, isOpen: open } as never,
+    },
+  });
+  await publishQueueEvent({ type: open ? "QUEUE_UPDATED" : "WATER_POINT_CLOSED", waterPointId, payload: { open } });
   revalidateManager(waterPointId);
 }

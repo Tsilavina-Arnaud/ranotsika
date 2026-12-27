@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { registerSchema } from "@/lib/validation";
-import { rateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 import type { Prisma } from "@prisma/client";
 import { normalizeMgPhone } from "@/lib/validation";
 import { issueOtp } from "@/lib/otp";
+import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rl = rateLimit(`register:${ip}`, 10, 10 * 60 * 1000);
+  const ip = getClientIp(request);
+  const rl = await enforceRateLimit(`register:${ip}`, RATE_LIMITS.register);
   if (!rl.ok) return NextResponse.json({ error: "Maro loatra ny andrana. Andramo indray afaka fotoana fohy." }, { status: 429 });
 
   const body = await request.json().catch(() => null);
@@ -31,6 +33,7 @@ export async function POST(request: NextRequest) {
 
   let createdUserId = "";
 
+  const startedAt = new Date();
   try {
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const user = await tx.user.create({
@@ -53,7 +56,7 @@ export async function POST(request: NextRequest) {
       if (freePlan) {
         const start = new Date();
         const end = new Date(start);
-        end.setDate(end.getDate() + (freePlan.durationDays || 30));
+        end.setDate(end.getDate() + (freePlan.durationDays ?? 30));
         await tx.subscription.create({
           data: {
             userId: user.id,
@@ -78,11 +81,12 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Efa misy mampiasa io laharan-telefaona io na tsy voavonjy ny kaonty." }, { status: 409 });
   }
+  await dispatchLatestNotifications(createdUserId, startedAt);
 
   let devCode: string | null = null;
   try {
     const otp = await issueOtp(createdUserId, phone, "VERIFY_ACCOUNT");
-    devCode = otp.code;
+    devCode = otp.code ?? null;
   } catch {
     devCode = null;
   }

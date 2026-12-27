@@ -11,8 +11,11 @@ import { StatusBadge } from "@/components/shared/status";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { parsePage } from "@/lib/admin-table";
 import { callNextAction, toggleQueueOpenAction, updateQueueEntryStatusAction } from "../actions";
 import { AddPhysicalForm } from "./add-physical-form";
+import { QueueLive } from "@/components/queue/queue-live";
 
 function ActionButton({ entryId, action, label, variant = "outline" }: { entryId: string; action: string; label: string; variant?: "outline" | "primary" | "danger" }) {
   return (
@@ -26,7 +29,9 @@ function ActionButton({ entryId, action, label, variant = "outline" }: { entryId
   );
 }
 
-export default async function ManagerQueuePage({ searchParams }: { searchParams: Promise<{ wp?: string }> }) {
+const PER_PAGE = 20;
+
+export default async function ManagerQueuePage({ searchParams }: { searchParams: Promise<{ wp?: string; page?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/miditra");
   if (session.role !== "MANAGER") redirect(session.role === "SUPER_ADMIN" ? "/admin" : "/app");
@@ -40,8 +45,8 @@ export default async function ManagerQueuePage({ searchParams }: { searchParams:
   if (managed.length === 0) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Filaharana anio" description="Tsy mbola misy toerana voatendry amin&apos;ity kaonty ity." />
-        <EmptyState title="Tsy misy toerana voatendry" description="Mangataha amin&apos;ny mpitantana ambony hampifandray ny kaontinao." />
+        <PageHeader title="Filaharana anio" description="Tsy mbola misy toerana voatendry amin’ity kaonty ity." />
+        <EmptyState title="Tsy misy toerana voatendry" description="Mangataha amin’ny mpitantana ambony hampifandray ny kaontinao." />
       </div>
     );
   }
@@ -74,23 +79,29 @@ export default async function ManagerQueuePage({ searchParams }: { searchParams:
   const skipped = entries.filter((entry) => ["SKIPPED", "ABSENT"].includes(entry.status));
   const next = active.find((entry) => ["WAITING", "APPROACHING"].includes(entry.status));
   const open = queue?.isOpen !== false;
+  const currentPage = parsePage(sp.page);
+  const totalPages = Math.max(1, Math.ceil(entries.length / PER_PAGE));
+  const pageEntries = entries.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Filaharana anio"
-        description={`${point.name} — ${point.fokontany}. Filaharana tokana ho an&apos;ny famandrihana nomerika sy ny tonga mivantana.`}
+        description={`${point.name} — ${point.fokontany}. Filaharana tokana ho an’ny famandrihana nomerika sy ny tonga mivantana.`}
         actions={
-          <form className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <QueueLive waterPointId={point.id} />
+            <form className="flex items-center gap-2">
             <Select name="wp" defaultValue={selectedId} className="h-10 w-56">
               {managed.map((link) => (
                 <option key={link.waterPointId} value={link.waterPointId}>{link.waterPoint.name}</option>
               ))}
             </Select>
             <Button type="submit" size="md" variant="secondary">
-              Asehoy <ArrowRight className="h-4 w-4" />
-            </Button>
-          </form>
+                Asehoy <ArrowRight className="h-4 w-4" />
+              </Button>
+            </form>
+          </div>
         }
       />
 
@@ -105,7 +116,7 @@ export default async function ManagerQueuePage({ searchParams }: { searchParams:
       <div className="grid gap-6 xl:grid-cols-[380px_1fr]">
         <div className="space-y-6">
           <section className="card-surface p-5">
-            <SectionHeading title="Mpandray tonga mivantana" description="Ampidirina amin&apos;ny filaharana tokana araka ny fotoana tongavana." />
+            <SectionHeading title="Mpandray tonga mivantana" description="Ampidirina amin’ny filaharana tokana araka ny fotoana tongavana." />
             {open ? (
               <AddPhysicalForm waterPointId={point.id} max={point.maxContainersPerPerson} />
             ) : (
@@ -154,9 +165,9 @@ export default async function ManagerQueuePage({ searchParams }: { searchParams:
                   </tr>
                 </thead>
                 <tbody>
-                  {entries.map((entry) => (
+                  {pageEntries.map((entry) => (
                     <tr key={entry.id} className="border-b last:border-0 align-top">
-                      <td className="px-4 py-3 font-extrabold text-primary-deep">{displayTicketNumber(entry.ticketNumber)}</td>
+                      <td className="px-4 py-3 font-extrabold text-primary-dark">{displayTicketNumber(entry.ticketNumber)}</td>
                       <td className="px-4 py-3 text-heading">{entry.user?.fullName ?? entry.physicalName ?? "—"}</td>
                       <td className="px-4 py-3 text-muted">{entry.source === "PHYSICAL" ? "Tonga mivantana" : "Nomerika"}</td>
                       <td className="px-4 py-3 text-muted">{entry.containersCount}</td>
@@ -179,6 +190,7 @@ export default async function ManagerQueuePage({ searchParams }: { searchParams:
               </table>
             </div>
           )}
+          <Pagination page={currentPage} totalPages={totalPages} total={entries.length} pageSize={PER_PAGE} basePath="/mpitantana/filaharana" searchParams={{ wp: selectedId }} />
         </section>
       </div>
     </div>

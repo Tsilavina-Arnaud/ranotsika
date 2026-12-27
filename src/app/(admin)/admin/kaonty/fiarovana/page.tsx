@@ -17,12 +17,12 @@ export default async function AdminSecurityPage() {
         description="Ovay ny tenimiafinao mpitantana ambony ary tehirizo tsara ny kaonty mpitantana ny sehatra."
         actions={
           <Link href="/admin/kaonty" className={buttonStyles({ variant: "outline", size: "sm" })}>
-            Miverina amin&apos;ny kaonty
+            Miverina amin’ny kaonty
           </Link>
         }
       />
 
-      {admin.mustChangePassword ? <Alert variant="warning">Tsy maintsy ovanao ny tenimiafina ankehitriny alohan&apos;ny hidirana amin&apos;ny faritra hafa.</Alert> : null}
+      {admin.mustChangePassword ? <Alert variant="warning">Tsy maintsy ovanao ny tenimiafina ankehitriny alohan’ny hidirana amin’ny faritra hafa.</Alert> : null}
 
       <div className="card-surface p-5 sm:p-6">
         <ChangePasswordForm />

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
 import { loginSchema } from "@/lib/validation";
-import { createSessionToken, setSessionCookie } from "@/lib/auth";
-import { rateLimit } from "@/lib/rate-limit";
+import { createSessionToken, registerSession, setSessionCookie } from "@/lib/auth";
+import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 
 function redirectForRole(role: string) {
   if (role === "SUPER_ADMIN") return "/admin";
@@ -12,8 +13,8 @@ function redirectForRole(role: string) {
 }
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rl = rateLimit(`login:${ip}`, 20, 10 * 60 * 1000);
+  const ip = getClientIp(request);
+  const rl = await enforceRateLimit(`login:${ip}`, RATE_LIMITS.login);
   if (!rl.ok) return NextResponse.json({ error: "Maro loatra ny andrana. Andramo indray afaka fotoana fohy." }, { status: 429 });
 
   const body = await request.json().catch(() => null);
@@ -22,10 +23,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Angona tsy feno." }, { status: 400 });
   }
 
-  const rawPhone = parsed.data.phone.trim();
-  const phone = rawPhone.startsWith("+261") ? "0" + rawPhone.slice(4) : rawPhone;
+  const phone = parsed.data.phone;
+  const phoneRl = await enforceRateLimit(`login-phone:${phone}`, RATE_LIMITS.login);
+  if (!phoneRl.ok) return NextResponse.json({ error: "Maro loatra ny andrana ao amin'io laharan-telefaona io. Andramo indray afaka fotoana fohy." }, { status: 429 });
+
   const user = await prisma.user.findUnique({ where: { phone } });
-  if (!user || user.status !== "ACTIVE") {
+  if (!user || user.deletedAt || user.status !== "ACTIVE") {
     return NextResponse.json({ error: "Diso ny laharan-telefaona na ny tenimiafina." }, { status: 401 });
   }
   if (!user.isPhoneVerified) {
@@ -46,6 +49,8 @@ export async function POST(request: NextRequest) {
     phone: user.phone,
     name: user.fullName,
   });
+
+  await registerSession(user.id, token);
 
   const res = NextResponse.json({
     ok: true,

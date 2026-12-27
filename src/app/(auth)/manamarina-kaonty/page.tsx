@@ -19,8 +19,8 @@ export default async function VerifyAccountPage({ searchParams }: { searchParams
       <CardContent>
         {phone ? <VerifyAccountForm phone={phone} /> : (
           <div className="space-y-5">
-            <Alert variant="warning">Tsy voalaza ny laharan-telefaona. Miverina amin&apos;ny fisoratana anarana na miditra.</Alert>
-            <Link href="/misoratra-anarana" className="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-white">Hisoratra anarana</Link>
+            <Alert variant="warning">Tsy voalaza ny laharan-telefaona. Miverina amin’ny fisoratana anarana na miditra.</Alert>
+            <Link href="/misoratra-anarana" className="inline-flex h-11 items-center justify-center rounded-xl bg-primary-solid px-5 text-sm font-semibold text-on-primary">Hisoratra anarana</Link>
           </div>
         )}
       </CardContent>

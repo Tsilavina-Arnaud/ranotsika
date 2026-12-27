@@ -18,10 +18,10 @@ export function ModalContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-primary-deep/45 backdrop-blur-[2px] data-[state=open]:animate-in" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-[2px] data-[state=open]:animate-in" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[20px] border bg-white p-6 shadow-[0_24px_64px_rgba(8,43,99,0.24)] focus:outline-none",
+          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-border bg-surface p-6 shadow-[0_24px_64px_rgba(8,43,99,0.24)] focus:outline-none",
           className,
         )}
         {...props}
@@ -50,7 +50,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentPropsWithout
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:text-primary data-[state=active]:bg-white data-[state=active]:text-primary-dark data-[state=active]:shadow-[0_1px_4px_rgba(8,43,99,0.1)]",
+        "rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:text-primary data-[state=active]:bg-surface data-[state=active]:text-primary-dark data-[state=active]:shadow-[0_1px_4px_rgba(8,43,99,0.1)]",
         className,
       )}
       {...props}

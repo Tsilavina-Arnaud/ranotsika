@@ -6,9 +6,9 @@ import { requireSuperAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { formatAriary, formatDateTimeMG, serviceDayStart } from "@/lib/format";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
-import { getPlatformText } from "@/lib/config";
 import { PageHeader, SectionHeading, StatCard } from "@/components/shared/page";
 import { StatusBadge } from "@/components/shared/status";
+import { auditActionLabel, entityLabel } from "@/lib/labels";
 import { EmptyState } from "@/components/ui/feedback";
 import { buttonStyles } from "@/components/ui/button";
 
@@ -19,13 +19,13 @@ export default async function AdminDashboardPage() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const today = await serviceDayStart();
 
-  const [userCount, managerCount, waterPointCount, activeSubs, pendingPayments, revenueMonth, todayEntries, completedToday, recentPayments, recentLogs, demoNotice] = await Promise.all([
-    prisma.user.count({ where: { role: "USER" } }),
-    prisma.user.count({ where: { role: "MANAGER" } }),
-    prisma.waterPoint.count({ where: { status: "ACTIVE" } }),
+  const [userCount, managerCount, waterPointCount, activeSubs, pendingPayments, revenueMonth, todayEntries, completedToday, recentPayments, recentLogs] = await Promise.all([
+    prisma.user.count({ where: { role: "USER", deletedAt: null } }),
+    prisma.user.count({ where: { role: "MANAGER", deletedAt: null } }),
+    prisma.waterPoint.count({ where: { status: "ACTIVE", deletedAt: null } }),
     prisma.subscription.count({ where: { status: "ACTIVE" } }),
-    prisma.payment.count({ where: { status: { in: ["PENDING", "VERIFYING"] } } }),
-    prisma.payment.aggregate({ _sum: { amountAriary: true }, where: { status: "CONFIRMED", createdAt: { gte: monthStart } } }),
+    prisma.payment.count({ where: { status: { in: ["PENDING", "VERIFYING", "PENDING_REVIEW"] } } }),
+    prisma.payment.aggregate({ _sum: { amountAriary: true }, where: { status: { in: ["CONFIRMED", "SUCCESS"] }, createdAt: { gte: monthStart } } }),
     prisma.queueEntry.count({ where: { queue: { queueDate: today }, status: { in: ACTIVE_ENTRY_STATUSES } } }),
     prisma.queueEntry.count({ where: { queue: { queueDate: today }, status: { in: ["COMPLETED", "DONE"] } } }),
     prisma.payment.findMany({
@@ -34,7 +34,6 @@ export default async function AdminDashboardPage() {
       include: { user: true, plan: true },
     }),
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 6, include: { actor: true } }),
-    getPlatformText("demo_notice", ""),
   ]);
 
   return (
@@ -53,18 +52,12 @@ export default async function AdminDashboardPage() {
         <StatCard label="Mpampiasa" value={userCount} hint="Kaonty karazana mpampiasa" icon={<Users className="h-4 w-4" />} />
         <StatCard label="Tompon'andraikitra" value={managerCount} hint="Kaonty mitantana toerana" icon={<Users className="h-4 w-4" />} />
         <StatCard label="Toerana miasa" value={waterPointCount} hint="Toerana fakana rano mavitrika" icon={<Droplets className="h-4 w-4" />} tone="accent" />
-        <StatCard label="Famandrihana mavitrika" value={activeSubs} hint="Maimaim-poana, PLUS, UNLIMITED" icon={<Ticket className="h-4 w-4" />} tone="success" />
+        <StatCard label="Famandrihana mavitrika" value={activeSubs} hint="Maimaim-poana, RANOTSIKA" icon={<Ticket className="h-4 w-4" />} tone="success" />
         <StatCard label="Fandoavana miandry" value={pendingPayments} hint="Milaza fanamarinan'ny mpitantana ambony" icon={<Wallet className="h-4 w-4" />} tone="warning" />
         <StatCard label="Vola voamarina" value={formatAriary(revenueMonth._sum.amountAriary ?? 0)} hint="Volana ankehitriny" icon={<Wallet className="h-4 w-4" />} tone="success" />
         <StatCard label="Filaharana anio" value={todayEntries} hint="Mpandray mavitrika" icon={<Clock3 className="h-4 w-4" />} tone="accent" />
         <StatCard label="Vita anio" value={completedToday} hint="Rano azo" icon={<CheckCircle2 className="h-4 w-4" />} tone="success" />
       </div>
-
-      {demoNotice ? (
-        <div className="rounded-xl border border-[#f0d6a8] bg-warning-soft px-4 py-3 text-sm leading-6 text-warning">
-          {demoNotice}
-        </div>
-      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section>
@@ -101,10 +94,10 @@ export default async function AdminDashboardPage() {
               recentLogs.map((log) => (
                 <div key={log.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div>
-                    <p className="text-sm font-semibold text-heading">{log.action}</p>
+                    <p className="text-sm font-semibold text-heading">{auditActionLabel(log.action)}</p>
                     <p className="text-xs text-muted">{log.actor?.fullName ?? "Rafitra"} • {formatDateTimeMG(log.createdAt)}</p>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{log.entityType}</span>
+                  <span className="rounded-full bg-neutral-soft px-2.5 py-1 text-xs font-semibold text-heading">{entityLabel(log.entityType)}</span>
                 </div>
               ))
             )}

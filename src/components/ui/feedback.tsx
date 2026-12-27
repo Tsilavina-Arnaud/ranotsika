@@ -18,7 +18,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-white px-6 py-14 text-center", className)}>
+    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface px-6 py-14 text-center", className)}>
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
         <Inbox className="h-5 w-5" aria-hidden />
       </span>
@@ -34,7 +34,7 @@ export function EmptyState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-xl bg-[#e6edf6]", className)} aria-hidden />;
+  return <div className={cn("animate-pulse rounded-xl bg-neutral-soft", className)} aria-hidden />;
 }
 
 export function Alert({
@@ -47,10 +47,10 @@ export function Alert({
   children: React.ReactNode;
 }) {
   const styles = {
-    info: "border-primary/20 bg-primary-soft text-primary-deep",
+    info: "border-primary/20 bg-primary-soft text-primary-dark",
     success: "border-success/20 bg-success-soft text-success",
-    warning: "border-[#f0d6a8] bg-warning-soft text-warning",
-    danger: "border-[#f2c3c7] bg-danger-soft text-danger",
+    warning: "border-warning/30 bg-warning-soft text-warning",
+    danger: "border-danger/30 bg-danger-soft text-danger",
   }[variant];
   return (
     <div className={`rounded-xl border px-4 py-3 text-sm leading-6 ${styles}`} role={variant === "danger" ? "alert" : "status"}>

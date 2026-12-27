@@ -1,6 +1,7 @@
 export const instant = false;
 
 import { EmptyState } from "@/components/ui/feedback";
+import { Pagination } from "@/components/ui/pagination";
 import { PageHeader, StatCard } from "@/components/shared/page";
 import { StatusBadge, STATUS_LABELS } from "@/components/shared/status";
 import { buttonStyles } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { formatAriary, formatDateTimeMG } from "@/lib/format";
 import { Prisma, PaymentStatus } from "@prisma/client";
 import { ReviewPaymentControls } from "./review-controls";
 
-const statuses = ["PENDING", "VERIFYING", "CONFIRMED", "REJECTED", "EXPIRED", "REFUNDED"] as const;
+const statuses = ["PENDING", "PROCESSING", "PENDING_REVIEW", "SUCCESS", "FAILED", "EXPIRED", "CANCELLED", "VERIFYING", "CONFIRMED", "REJECTED", "REFUNDED"] as const;
 
 const methods: Record<string, string> = {
   MVOLA: "MVola",
@@ -24,7 +25,7 @@ const methods: Record<string, string> = {
 export default async function AdminPaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
   await requireSuperAdmin();
   const params = await searchParams;
@@ -32,6 +33,8 @@ export default async function AdminPaymentsPage({
   const status = statuses.includes(params.status as (typeof statuses)[number])
     ? (params.status as PaymentStatus)
     : undefined;
+  const currentPage = Math.max(1, Number(params.page) || 1);
+  const perPage = 25;
 
   const where: Prisma.PaymentWhereInput = {};
   if (status) where.status = status;
@@ -47,15 +50,17 @@ export default async function AdminPaymentsPage({
     prisma.payment.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: 150,
-      include: { user: true, plan: true, reviewedBy: true },
+      skip: (currentPage - 1) * perPage,
+      take: perPage,
+      include: { user: true, plan: true, reviewedBy: true, waterPoint: true },
     }),
-    prisma.payment.count(),
-    prisma.payment.count({ where: { status: { in: ["PENDING", "VERIFYING"] } } }),
-    prisma.payment.count({ where: { status: "CONFIRMED" } }),
-    prisma.payment.count({ where: { status: "REJECTED" } }),
-    prisma.payment.aggregate({ _sum: { amountAriary: true }, where: { status: "CONFIRMED" } }),
+    prisma.payment.count({ where }),
+    prisma.payment.count({ where: { status: { in: ["PENDING", "VERIFYING", "PENDING_REVIEW"] } } }),
+    prisma.payment.count({ where: { status: { in: ["CONFIRMED", "SUCCESS"] } } }),
+    prisma.payment.count({ where: { status: { in: ["REJECTED", "FAILED"] } } }),
+    prisma.payment.aggregate({ _sum: { amountAriary: true }, where: { status: { in: ["CONFIRMED", "SUCCESS"] } } }),
   ]);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return (
     <div className="space-y-8">
@@ -114,11 +119,8 @@ export default async function AdminPaymentsPage({
                     <p className="font-medium text-heading">{methods[payment.method] ?? payment.method}</p>
                     <p className="text-xs text-muted">Laharana: {payment.externalReference || "-"}</p>
                     <p className="text-xs text-muted">Nalefa avy: {payment.senderPhone || "-"}</p>
-                    {payment.proofUrl ? (
-                      <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline">
-                        Porofo
-                      </a>
-                    ) : null}
+                    {payment.transferDate ? <p className="text-xs text-muted">Nalefa: {formatDateTimeMG(payment.transferDate)}</p> : null}
+                    {payment.waterPoint ? <p className="text-xs text-muted">Toerana: {payment.waterPoint.name}</p> : null}
                   </td>
                   <td className="px-5 py-4">
                     <StatusBadge status={payment.status} />
@@ -126,7 +128,7 @@ export default async function AdminPaymentsPage({
                     {payment.reviewNote ? <p className="text-xs text-muted">{payment.reviewNote}</p> : null}
                   </td>
                   <td className="px-5 py-4">
-                    {["PENDING", "VERIFYING"].includes(payment.status) ? (
+                    {["PENDING", "VERIFYING", "PENDING_REVIEW"].includes(payment.status) ? (
                       <ReviewPaymentControls paymentId={payment.id} />
                     ) : (
                       <span className="text-xs text-muted">Vita</span>
@@ -136,6 +138,7 @@ export default async function AdminPaymentsPage({
               ))}
             </tbody>
           </table>
+          <Pagination page={currentPage} totalPages={totalPages} total={total} pageSize={perPage} basePath="/admin/fandoavana" searchParams={{ q, status }} />
         </div>
       )}
     </div>

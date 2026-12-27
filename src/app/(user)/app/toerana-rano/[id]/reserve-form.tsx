@@ -19,14 +19,14 @@ export function ReserveForm({ waterPointId, max }: { waterPointId: string; max: 
         </Alert>
       ) : null}
       <input type="hidden" name="waterPointId" value={waterPointId} />
-      <Field label="Isan&apos;ny siny" hint={`Fetra: ${max} siny isaky ny olona.`}>
+      <Field label="Isan’ny siny" hint={`Fetra: ${max} siny isaky ny olona.`}>
         <Input name="containersCount" type="number" min={1} max={max} defaultValue={1} required />
       </Field>
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Mandefa..." : "Hamandrika laharana"}
       </Button>
       <p className="text-xs leading-5 text-muted">
-        Laharana iray mavitrika isaky ny fotoana. Ny famandrihanao dia miditra amin&apos;ny filaharana tokana, mitovy amin&apos;ny olona tonga mivantana.
+        Laharana iray mavitrika isaky ny fotoana. Ny famandrihanao dia miditra amin’ny filaharana tokana, mitovy amin’ny olona tonga mivantana.
       </p>
     </form>
   );

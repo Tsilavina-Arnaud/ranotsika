@@ -7,25 +7,39 @@ import { buttonStyles } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin";
-import { getPaymentNumbers, getPlatformText } from "@/lib/config";
+import { getPaymentNumbers } from "@/lib/config";
 import { formatDateMG } from "@/lib/format";
+import { parsePage, parsePageSize } from "@/lib/admin-table";
+import { FilterBar } from "@/components/admin/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
 import { PaymentNumbersForm } from "./payment-numbers-form";
-import { PlatformTextForm } from "./platform-text-form";
+import { ResetManagerPasswordForm } from "./reset-manager-password-form";
 
-export default async function AdminAccountPage() {
+const PAGE_SIZES = [10, 25, 50] as const;
+
+export default async function AdminAccountPage({ searchParams }: { searchParams: Promise<{ page?: string; pageSize?: string; q?: string }> }) {
   await requireSuperAdmin();
-  const [managers, settings, numbers, demoNotice, managerCount, settingCount] = await Promise.all([
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim();
+  const currentPage = parsePage(sp.page);
+  const perPage = parsePageSize(sp.pageSize, PAGE_SIZES);
+  const where = {
+    role: "MANAGER" as const,
+    deletedAt: null,
+    ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q } }] } : {}),
+  };
+  const [managers, numbers, managerCount] = await Promise.all([
     prisma.user.findMany({
-      where: { role: "MANAGER" },
+      where,
       orderBy: { createdAt: "desc" },
+      skip: (currentPage - 1) * perPage,
+      take: perPage,
       include: { managedWaterPoints: { include: { waterPoint: true } } },
     }),
-    prisma.platformSetting.findMany({ orderBy: { key: "asc" } }),
     getPaymentNumbers(),
-    getPlatformText("demo_notice", ""),
-    prisma.user.count({ where: { role: "MANAGER" } }),
-    prisma.platformSetting.count(),
+    prisma.user.count({ where }),
   ]);
+  const totalPages = Math.max(1, Math.ceil(managerCount / perPage));
 
   return (
     <div className="space-y-8">
@@ -39,14 +53,13 @@ export default async function AdminAccountPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="Tompon'andraikitra" value={managerCount} />
-        <StatCard label="Fikirakirana" value={settingCount} />
         <StatCard label="Fomba fandoavana" value="Tanana" hint="Tsy misy API ofisialy amin'izao fotoana izao" tone="warning" />
       </div>
 
       <Alert variant="warning" title="Fandoavana tanana">
-        Ny famindrana MVola, Airtel Money na Orange Money dia hamarinin&apos;ny mpitantana ambony. Tsy misy fanamarinana mandeva ho azy raha tsy misy API sy fanomezan-dalana ofisialy.
+        Ny famindrana MVola, Airtel Money na Orange Money dia hamarinin’ny mpitantana ambony. Tsy misy fanamarinana mandeva ho azy raha tsy misy API sy fanomezan-dalana ofisialy.
       </Alert>
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -54,14 +67,19 @@ export default async function AdminAccountPage() {
           <SectionHeading title="Laharan'ny fandoavana" description="Ireo no aseho amin'ny mpampiasa rehefa misafidy famandrihana." />
           <PaymentNumbersForm numbers={numbers} />
         </section>
-        <section className="card-surface p-5 sm:p-6">
-          <SectionHeading title="Hafatry ny sehatra" description="Hafatra fampitandremana momba ny angona demo." />
-          <PlatformTextForm value={demoNotice} />
-        </section>
       </div>
 
       <section>
         <SectionHeading title="Tompon'andraikitra" description="Kaonty mitantana ny filaharana amin'ny toerana fakana rano." />
+        <div className="mt-5">
+          <FilterBar
+            basePath="/admin/kaonty"
+            q={q}
+            searchPlaceholder="Karohy anarana na telefaona…"
+            pageSize={perPage}
+            pageSizeOptions={[...PAGE_SIZES]}
+          />
+        </div>
         {managers.length === 0 ? (
           <div className="mt-5"><EmptyState title="Tsy mbola misy tompon'andraikitra" description="Hamorona na tendry tompon'andraikitra amin'ny pejy Toerana rano." /></div>
         ) : (
@@ -82,22 +100,12 @@ export default async function AdminAccountPage() {
                   </Badge>
                   {manager.mustChangePassword ? <Badge variant="warning">Mila manova tenimiafina</Badge> : null}
                 </div>
+                <ResetManagerPasswordForm userId={manager.id} />
               </div>
             ))}
+            <Pagination page={currentPage} totalPages={totalPages} total={managerCount} pageSize={perPage} basePath="/admin/kaonty" searchParams={{ q, pageSize: perPage }} />
           </div>
         )}
-      </section>
-
-      <section>
-        <SectionHeading title="Fikirakirana voatahiry" description="Angona fototra ampiasain'ny sehatra." />
-        <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          {settings.map((setting) => (
-            <div key={setting.id} className="card-surface p-5">
-              <p className="text-sm font-semibold text-heading">{setting.key}</p>
-              <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-xs text-muted">{JSON.stringify(setting.value, null, 2)}</pre>
-            </div>
-          ))}
-        </div>
       </section>
     </div>
   );

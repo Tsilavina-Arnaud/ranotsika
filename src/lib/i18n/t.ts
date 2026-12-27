@@ -52,7 +52,6 @@ export const messages = {
   position: "Toerana",
   peopleAhead: "Olona eo alohanao",
   noActiveTicket: "Tsy misy laharana mavitrika",
-  demoData: "Angona demo ihany",
 } as const;
 
 export type MessageKey = keyof typeof messages;

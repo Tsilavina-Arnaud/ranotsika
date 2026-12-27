@@ -4,6 +4,12 @@ import { waterPointSlug } from "@/lib/slug";
 
 export { slugify, waterPointSlug } from "@/lib/slug";
 
+function detectKind(kind: string | null | undefined, name: string, description: string | null): "PUMP" | "WATER_POINT" {
+  if (kind === "PUMP" || kind === "WATER_POINT") return kind;
+  const hay = `${name} ${description ?? ""}`.toLowerCase();
+  return /(\bpompe\b|\bpump\b|paompy|forage)/.test(hay) ? "PUMP" : "WATER_POINT";
+}
+
 export type PublicWaterPoint = {
   id: string;
   name: string;
@@ -23,6 +29,7 @@ export type PublicWaterPoint = {
   status: string;
   waiting: number;
   queueOpen: boolean;
+  kind: "PUMP" | "WATER_POINT";
 };
 
 async function withQueueInfo(point: {
@@ -30,6 +37,7 @@ async function withQueueInfo(point: {
   name: string;
   slug?: string | null;
   description: string | null;
+  kind?: "PUMP" | "WATER_POINT" | string | null;
   address: string;
   region: string;
   district: string;
@@ -55,12 +63,14 @@ async function withQueueInfo(point: {
     slug: waterPointSlug(point),
     waiting,
     queueOpen: queue?.isOpen ?? true,
+    kind: detectKind(point.kind, point.name, point.description),
   } satisfies PublicWaterPoint;
 }
 
 export async function getPublicWaterPoints(filters?: { search?: string; region?: string; district?: string }) {
   const points = await prisma.waterPoint.findMany({
     where: {
+      deletedAt: null,
       status: "ACTIVE",
       ...(filters?.region ? { region: { contains: filters.region, mode: "insensitive" } } : {}),
       ...(filters?.district ? { district: { contains: filters.district, mode: "insensitive" } } : {}),
@@ -82,25 +92,25 @@ export async function getPublicWaterPoints(filters?: { search?: string; region?:
 }
 
 export async function getPublicWaterPointBySlug(slug: string) {
-  const points = await prisma.waterPoint.findMany({ where: { status: "ACTIVE" }, take: 200 });
+  const points = await prisma.waterPoint.findMany({ where: { deletedAt: null, status: "ACTIVE" }, take: 200 });
   const found = points.find((point) => waterPointSlug(point) === slug);
   return found ? withQueueInfo(found) : null;
 }
 
 export async function getPublicWaterPointById(id: string) {
   const point = await prisma.waterPoint.findUnique({ where: { id } });
-  if (!point || point.status !== "ACTIVE") return null;
+  if (!point || point.deletedAt || point.status !== "ACTIVE") return null;
   return withQueueInfo(point);
 }
 
 export async function getRegions() {
-  const rows = await prisma.waterPoint.findMany({ where: { status: "ACTIVE" }, select: { region: true }, distinct: ["region"], orderBy: { region: "asc" } });
+  const rows = await prisma.waterPoint.findMany({ where: { deletedAt: null, status: "ACTIVE" }, select: { region: true }, distinct: ["region"], orderBy: { region: "asc" } });
   return rows.map((row) => row.region);
 }
 
 export async function getDistricts(region?: string) {
   const rows = await prisma.waterPoint.findMany({
-    where: { status: "ACTIVE", ...(region ? { region } : {}) },
+    where: { deletedAt: null, status: "ACTIVE", ...(region ? { region } : {}) },
     select: { district: true },
     distinct: ["district"],
     orderBy: { district: "asc" },

@@ -22,13 +22,17 @@ A single chronological queue that treats remote reservations and walk-in clients
 
 ## Operating Context
 
-Mobile-first for customers; desktop-first for management while remaining usable on phones. Malagasy is the interface language. Mobile Money payments are manual by default with private proof review; automatic adapters exist only when official credentials are configured. Africa/Antananarivo defines service days; instants are stored in UTC.
+Mobile-first for customers; desktop-first for management while remaining usable on phones. Malagasy is the interface language. Mobile Money payments are manual by default with private proof review; automatic adapters exist only when official credentials are configured. Africa/Antananarivo defines service days; instants are stored in UTC. Redis backs rate limiting, queue Pub/Sub and notification queues in production, with an in-memory fallback when `REDIS_URL` is absent. Queue notifications are dispatched from `NotificationOutbox` by a scheduled or dedicated worker calling `POST /api/worker/run`; live queue updates use RBAC-protected SSE on `/api/events`.
 
 ## Capabilities and Constraints
 
 - Roles: user, manager, super admin and limited water-point agents.
 - One active reservation per user; one queue per water point per local day; atomic server-side ticket numbering.
-- Subscription plans: Free 0 Ar/5 reservations, Plus 5 000 Ar/20, Unlimited 7 000 Ar/unlimited. No plan changes queue order or water quotas.
+- Water points are either `WATER_POINT` or `PUMP`, with status `ACTIVE`, `SUSPENDED` or `TEMP_CLOSED`, configurable `gracePeriodMinutes` and `maxContainersPerPerson`.
+- Subscription plans: Free 0 Ar/5 reservations per 30 days; RANOTSIKA 2 000 Ar/20 reservations and 3 000 Ar/30 reservations, both valid until the quota is used (`durationDays: null`). No plan changes queue order or water quotas.
+- Notifications originate in `Notification` and `NotificationOutbox` across channels `SMS`, `WHATSAPP`, `PUSH`, `INTERNAL`, unique per `(notificationId, channel)`, with retry/backoff up to five attempts and delivery logs.
+- Payment webhooks require HMAC signature verification, a 15-minute replay window and idempotency on `(provider, eventId)`; payment proofs are uploaded to private storage (`UPLOAD_DIR`) and reviewed by an admin.
+- `APP_ENV=production` forbids all `mock` provider modes and `/api/admin/demo/*` simulation endpoints; migrations are applied via a controlled pipeline, and encrypted PostgreSQL backups have verification and restore procedures (`docs/BACKUP.md`).
 - Open decisions recorded in `docs/DECISIONS.md`: grace period, absence procedure, cancellation/refund policy, closure procedure, operator API access and real water-point capacity. Keep them configurable.
 - External integrations must never be presented as operational without official credentials and documentation. OTP test mode is development-only.
 - No invented statistics, partners, owners or testimonials. Demo data must be labelled as demo.
@@ -43,7 +47,7 @@ Mobile-first for customers; desktop-first for management while remaining usable 
 
 ## Evidence on Hand
 
-Existing Next.js MVP in `src/`, Prisma schema and seed in `prisma/`, architecture notes in `docs/ARCHITECTURE.md`. No real users, official operator contracts, verified statistics or production credentials are available. Remote Unsplash photographs are illustrative only.
+Existing Next.js MVP in `src/`, Prisma schema, migrations and seed in `prisma/`, architecture notes in `docs/ARCHITECTURE.md`, deployment and backup procedures in `docs/DEPLOYMENT.md` and `docs/BACKUP.md`, and unit/E2E tests in `tests/`. No real users, official operator contracts, verified statistics or production credentials are available. Remote Unsplash photographs are illustrative only.
 
 ## Product Principles
 

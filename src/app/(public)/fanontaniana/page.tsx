@@ -1,3 +1,5 @@
+export const instant = false;
+
 import { ContentPage } from "@/components/layout/content-page";
 
 export const metadata = { title: "Fanontaniana" };

@@ -31,8 +31,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="mg" className={`${inter.variable} h-full`}>
-      <body className="min-h-full bg-background text-foreground antialiased">
+    <html lang="mg" className={`${inter.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('ranotsika-theme');if(t!=='light'&&t!=='dark')t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();",
+          }}
+        />
+      </head>
+      <body className="min-h-full bg-background text-foreground antialiased" suppressHydrationWarning>
         <OfflineBanner />
         {children}
         <Toaster />

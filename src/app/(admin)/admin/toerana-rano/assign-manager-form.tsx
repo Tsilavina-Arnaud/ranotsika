@@ -32,7 +32,7 @@ export function AssignManagerForm({ waterPoints }: { waterPoints: { id: string; 
       <Button type="submit" disabled={pending} className="w-full" variant="outline">
         {pending ? "Fanasendry..." : "Tendry tompon'andraikitra"}
       </Button>
-      <p className="text-xs text-muted">Ny tenimiafina dia hamoronana ho azy ary tsy maintsy ovaina amin&apos;ny fidirana voalohany.</p>
+      <p className="text-xs text-muted">Ny tenimiafina dia hamoronana ho azy ary tsy maintsy ovaina amin’ny fidirana voalohany.</p>
     </form>
   );
 }

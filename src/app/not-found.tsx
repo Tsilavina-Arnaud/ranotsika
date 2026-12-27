@@ -10,9 +10,9 @@ export default function NotFound() {
       <span className="mt-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Droplets className="h-8 w-8" aria-hidden /></span>
       <p className="mt-6 text-5xl font-extrabold tracking-[-0.05em] text-heading">404</p>
       <h1 className="mt-2 text-xl font-bold text-heading">Tsy hita ny pejy</h1>
-      <p className="mt-2 max-w-md text-sm leading-7 text-muted">Mety diso adiresy, na efa nofafana ilay pejy. Miverina any amin&apos;ny fandraisana ianao.</p>
+      <p className="mt-2 max-w-md text-sm leading-7 text-muted">Mety diso adiresy, na efa nofafana ilay pejy. Miverina any amin’ny fandraisana ianao.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link href="/" className={buttonStyles({ variant: "primary" })}>Miverina any amin&apos;ny fandraisana</Link>
+        <Link href="/" className={buttonStyles({ variant: "primary" })}>Miverina any amin’ny fandraisana</Link>
         <Link href="/fanampiana" className={buttonStyles({ variant: "outline" })}>Fanampiana</Link>
       </div>
     </div>

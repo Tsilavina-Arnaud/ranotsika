@@ -11,27 +11,36 @@ const initialState: PaymentState = {};
 export function PaymentForm({
   plans,
   numbers,
+  waterPoints,
 }: {
-  plans: { code: string; nameMg: string; priceAriary: number }[];
+  plans: { code: string; nameMg: string; priceAriary: number; monthlyQuota?: number | null }[];
   numbers: { MVOLA?: string | null; AIRTEL_MONEY?: string | null; ORANGE_MONEY?: string | null };
+  waterPoints: { id: string; name: string; fokontany: string }[];
 }) {
   const [state, action, pending] = useActionState(submitManualPaymentAction, initialState);
+
   return (
     <form action={action} className="mt-5 space-y-4">
       {state.error ? <Alert variant="danger">{state.error}</Alert> : null}
       {state.success ? <Alert variant="success">{state.success}</Alert> : null}
 
-      <div className="rounded-xl border border-[#f0d6a8] bg-warning-soft p-3 text-xs leading-5 text-warning">
-        Famindrana tanana ihany no misy amin&apos;izao. Alefaso ny vola amin&apos;ny laharana voalaza, dia ampidiro ny laharan&apos;ny famindrana eto.
+      <div className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-xs leading-5 text-warning">
+        Famindrana tanana ihany no misy amin’izao. Safidio ny vola amin’ny laharana voalaza, dia ampidiro ny fampitandremana eto. Tsy voaforona ny famandrihana tao an-toerana izao.
       </div>
 
       <Field label="Drafitra">
         <Select name="planCode" required defaultValue="PLUS">
           {plans.map((plan) => (
             <option key={plan.code} value={plan.code}>
-              {plan.nameMg} — {plan.priceAriary.toLocaleString("fr-MG")} Ar
+              {plan.nameMg} — {plan.priceAriary.toLocaleString("fr-MG")} Ar{plan.monthlyQuota ? ` / ${plan.monthlyQuota} famandrihana` : ""}
             </option>
           ))}
+        </Select>
+      </Field>
+
+      <Field label="Toerana fakana rano" hint="Ny fandoavana dia mifandray amin’ity toerana ity.">
+        <Select name="waterPointId" required defaultValue={waterPoints[0]?.id}>
+          {waterPoints.map((point) => <option key={point.id} value={point.id}>{point.name} — {point.fokontany}</option>)}
         </Select>
       </Field>
 
@@ -43,19 +52,27 @@ export function PaymentForm({
         </Select>
       </Field>
 
-      <Field label="Laharan-telefaona nandefasana" hint="Laharan&apos;ny mpandefa, raha misy.">
+      <Field label="Anaran'ny mpandefa eo an-toerana" hint="Anarana ambady ny laharana ao ambony ny fanodidina.">
+        <Input name="cashPointName" required minLength={2} placeholder="Ohatra: Jean" />
+      </Field>
+
+      <Field label="Laharan-telefaona nandefasana" hint="Laharan’ny mpandefa, raha misy.">
         <Input name="senderPhone" inputMode="tel" placeholder="034XXXXXXX" />
       </Field>
 
-      <Field label="Laharan&apos;ny famindrana">
+      <Field label="Laharan’ny famindrana" hint="Laharana afaka amo amin'ny SMS na ylera operadora.">
         <Input name="externalReference" required minLength={4} placeholder="Ohatra: MV260321ABC123" />
+      </Field>
+
+      <Field label="Daty nandefasana" hint="Tsy ambony izao, ary tsy lasa > 30 andro.">
+        <Input name="transferDate" type="date" required />
       </Field>
 
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Mandefa..." : "Handefa fangatahana fandoavana"}
       </Button>
       <p className="text-xs leading-5 text-muted">
-        Ny famandrihana dia ho mavitrika rehefa voamarin&apos;ny ekipa RANOTSIKA ny fandoavana. Tsy misy fandoavana mandeha ho azy mbola ampifandraisina.
+        Ny vola sy ny forfait dia voasoratra amin’ny serveur. Tsy misy fandoavana mandeha ho azy mbola ampifandraisina.
       </p>
     </form>
   );

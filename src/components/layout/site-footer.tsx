@@ -8,32 +8,32 @@ const columns = [
     title: "RANOTSIKA",
     links: [
       { href: "/momba-anay", label: "Momba anay" },
-      { href: "/ny-fomba-fiasany", label: "Ny fomba fiasany" },
-      { href: "/toerana-fakana-rano", label: "Toerana fakana rano" },
+      { href: "/ny-fomba-fiasany", label: "Fomba fiasany" },
+      { href: "/toerana-fakana-rano", label: "Toerana rano" },
     ],
   },
   {
-    title: "Fampiasana",
+    title: "Fanampiana",
     links: [
       { href: "/vidiny", label: "Vidiny" },
       { href: "/fanampiana", label: "Fanampiana" },
       { href: "/fanontaniana", label: "Fanontaniana" },
+      { href: "/fifandraisana", label: "Fifandraisana" },
     ],
   },
   {
-    title: "Mpampiasa",
+    title: "Kaonty",
     links: [
       { href: "/miditra", label: "Midira" },
-      { href: "/misoratra-anarana", label: "Hisoratra anarana" },
-      { href: "/app/famandrihanako", label: "Ny famandrihanako" },
+      { href: "/misoratra-anarana", label: "Hisoratra" },
+      { href: "/app/famandrihanako", label: "Famandrihako" },
     ],
   },
   {
     title: "Fitsipika",
     links: [
-      { href: "/politika-ny-tsiambaratelo", label: "Politika ny tsiambaratelo" },
-      { href: "/fepetra-fampiasana", label: "Fepetra fampiasana" },
-      { href: "/fifandraisana", label: "Fifandraisana" },
+      { href: "/fepetra-fampiasana", label: "Fepetra" },
+      { href: "/politika-ny-tsiambaratelo", label: "Tsiambaratelo" },
     ],
   },
 ];

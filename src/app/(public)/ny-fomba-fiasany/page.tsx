@@ -1,3 +1,5 @@
+export const instant = false;
+
 import { ContentPage } from "@/components/layout/content-page";
 
 export const metadata = { title: "Ny fomba fiasany" };
@@ -45,11 +47,10 @@ export default function HowItWorksPage() {
         {
           heading: "Fandaminana ny fotoana",
           paragraphs: [
-            "Ny andro fakana rano dia kajiana amin'ny fotoana eto Madagasikara (Africa/Antananarivo). Ny ora rehetra aseho amin'ny mpampiasa dia ora eo an-toerana; ny rafitra kosa mitahiry fotoana amin'ny UTC.",
+            "Ny andro fakana rano dia kajiana amin'ny ora eto Madagasikara. Ny ora rehetra aseho amin'ny mpampiasa dia ora eo an-toerana.",
           ],
         },
       ]}
-      aside={{ title: "Fepetra takiana", items: ["Kaonty mavitrika", "Famandrihana mavitrika (maimaim-poana ihany koa)", "Famandrihana miisa iray mavitrika", "Fetra sinin'ny toerana voahaja"] }}
       cta={{ href: "/toerana-fakana-rano", label: "Jereo ny toerana fakana rano" }}
     />
   );

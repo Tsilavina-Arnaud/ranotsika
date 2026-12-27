@@ -14,18 +14,34 @@
 | Primaire | `#0755C9` |
 | Primaire foncé | `#063B91` |
 | Encre bleue | `#082B63` |
-| Primaire clair | `#2386F5` |
-| Fond primaire doux | `#EAF3FF` |
+| Primaire clair / lien sur fond sombre | `#79B8FF` |
+| Fond primaire doux | `#E9F2FF` |
 | Accent | `#FFC928` |
 | Accent clair | `#FFD84D` |
 | Fond accent doux | `#FFF5CC` |
-| Blanc | `#FFFFFF` |
-| Fond neutre | `#F5F8FC` |
+| Fond neutre | `#F4F7FC` |
 | Texte principal | `#10254B` |
-| Texte secondaire | `#64748B` |
-| Bordures | `#DFE7F2` |
+| Texte secondaire | `#5A6D8C` |
+| Bordures | `#DCE6F4` |
 
-Le bleu est dominant. Le jaune est réservé aux actions importantes et au ticket. Éviter les dégradés voyants, le glassmorphism et les ombres fortes.
+Le bleu et le jaune sont équilibrés : bleu pour la structure, les liens, les actions primaires et les fonds profonds ; jaune pour la sélection active de la sidebar, les badges de non-lus, le ticket et les appels à l’action accentués. Le texte sur jaune utilise l’encre bleue foncée (`#082B63`) pour rester lisible.
+
+## Thèmes clair / sombre
+
+Le thème est piloté par `data-theme="light|dark"` sur `<html>`, persisté dans `localStorage` (`ranotsika-theme`) et initialisé avant le premier rendu pour éviter tout flash. Les deux thèmes utilisent les mêmes tokens CSS (`--surface`, `--background`, `--primary`, `--secondary`, `--muted`, `--border`, `--sidebar`, …) et respectent AA :
+
+| Rôle | Clair | Sombre |
+| --- | --- | --- |
+| Fond de page | `#F4F7FC` | `#081426` |
+| Surface carte | `#FFFFFF` | `#0E1F3A` |
+| Sidebar | `#082B63` | `#06152E` |
+| Texte principal | `#10254B` | `#E6EFFC` |
+| Texte secondaire | `#5A6D8C` | `#9DB4D6` |
+| Bordures | `#DCE6F4` | `#243D66` |
+| Bouton primaire | `#0755C9` / texte `#FFFFFF` | `#1E6FE0` / texte `#FFFFFF` |
+| Accent jaune | `#FFC928` / encre `#082B63` | `#F5C542` / encre `#06162E` |
+
+Éviter les dégradés voyants, le glassmorphism et les ombres fortes.
 
 ## Typographie
 
@@ -36,7 +52,7 @@ Le bleu est dominant. Le jaune est réservé aux actions importantes et au ticke
 
 ## Formes
 
-- Cartes : `card-surface`, coins `2xl`, une seule bordure `#DFE7F2`, fond blanc.
+- Cartes : `card-surface`, coins `2xl`, une seule bordure `var(--border)`, fond `var(--surface)`.
 - Boutons : `buttonStyles`, coins `xl`, hauteur `h-11` par défaut.
 - Champs : `Input`, `Select`, `Textarea`, coins `xl`, focus `ring-3 ring-primary/12`.
 - Badges : `Badge`, forme pilule, variantes `neutral`, `info`, `accent`, `success`, `warning`, `danger`, `outline`.
@@ -44,8 +60,8 @@ Le bleu est dominant. Le jaune est réservé aux actions importantes et au ticke
 
 ## Navigation
 
-- Site public : `SiteHeader`, `SiteFooter`, explorer des points d’eau.
-- Espace utilisateur, responsable et Super Admin : `DashboardShell`.
+- Site public : `SiteHeader` avec `ThemeToggle`, `SiteFooter`, explorer des points d’eau.
+- Espace utilisateur, responsable et Super Admin : `DashboardShell` avec sidebar gauche (menu + profil + déconnexion) et barre supérieure adjacente limitée à `ThemeToggle`, `NotificationBell` et `ChatShortcut` ; sur mobile, tiroir latéral et les mêmes trois commandes dans l’en-tête.
 - Icônes transmises aux composants client sous forme de clés sérialisables, jamais de composants Lucide.
 
 ## Pages publiques

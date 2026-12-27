@@ -14,7 +14,7 @@ export function PageHeader({
   breadcrumbs?: { label: string; href?: string }[];
 }) {
   return (
-    <div className="space-y-4">
+    <div className="animate-rise space-y-4">
       {breadcrumbs ? (
         <nav className="flex flex-wrap items-center gap-1.5 text-xs text-muted" aria-label="Fizaran-pejy">
           {breadcrumbs.map((crumb, index) => (
@@ -48,7 +48,7 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
+    <div className={cn("animate-rise flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div>
         <h2 className="section-title">{title}</h2>
         {description ? <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">{description}</p> : null}
@@ -72,7 +72,7 @@ export function StatCard({
   icon?: React.ReactNode;
 }) {
   const tones = {
-    primary: "text-primary-deep",
+    primary: "text-primary-dark",
     accent: "text-secondary-dark",
     success: "text-success",
     warning: "text-warning",

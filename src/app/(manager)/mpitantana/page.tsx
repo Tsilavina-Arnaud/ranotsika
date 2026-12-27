@@ -55,7 +55,7 @@ export default async function ManagerDashboardPage() {
     <div className="space-y-8">
       <PageHeader
         title="Tontonana fanaraha-maso"
-        description="Fitantanana ny filaharana amin&apos;ny toerana fakana rano iandraiketanao."
+        description="Fitantanana ny filaharana amin’ny toerana fakana rano iandraiketanao."
         actions={
           <Link href="/mpitantana/filaharana" className={buttonStyles()}>
             Sokafy ny filaharana <ArrowRight className="h-4 w-4" />
@@ -76,7 +76,7 @@ export default async function ManagerDashboardPage() {
           <div className="mt-5">
             <EmptyState
               title="Tsy mbola misy toerana voatendry"
-              description="Mangataha amin&apos;ny mpitantana ambony hampifandray ny kaontinao amin&apos;ny toerana fakana rano."
+              description="Mangataha amin’ny mpitantana ambony hampifandray ny kaontinao amin’ny toerana fakana rano."
             />
           </div>
         ) : (

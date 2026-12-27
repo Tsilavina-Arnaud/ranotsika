@@ -7,13 +7,13 @@ const badgeStyles = cva(
   {
     variants: {
       variant: {
-        neutral: "bg-slate-100 text-slate-700",
+        neutral: "bg-neutral-soft text-heading",
         info: "bg-primary-soft text-primary-dark",
-        accent: "bg-secondary-soft text-secondary-dark",
+        accent: "bg-secondary text-on-secondary",
         success: "bg-success-soft text-success",
         warning: "bg-warning-soft text-warning",
         danger: "bg-danger-soft text-danger",
-        outline: "border border-border bg-white text-muted",
+        outline: "border border-border bg-surface text-muted",
       },
     },
     defaultVariants: { variant: "neutral" },

@@ -23,6 +23,10 @@ export const STATUS_LABELS: Record<string, string> = {
   REJECTED: "Nolavina",
   EXPIRED: "Lany daty",
   REFUNDED: "Naverina",
+  PROCESSING: "Eo am-pikarakarana",
+  PENDING_REVIEW: "Miandry fanamarinan'ny porofo",
+  SUCCESS: "Voamarina",
+  FAILED: "Tsy nahomby",
 };
 
 const TONES: Record<string, BadgeProps["variant"]> = {
@@ -46,6 +50,10 @@ const TONES: Record<string, BadgeProps["variant"]> = {
   CONFIRMED: "success",
   REJECTED: "danger",
   EXPIRED: "neutral",
+  PROCESSING: "info",
+  PENDING_REVIEW: "warning",
+  SUCCESS: "success",
+  FAILED: "danger",
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {

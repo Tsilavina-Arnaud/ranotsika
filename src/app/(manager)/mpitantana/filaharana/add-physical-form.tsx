@@ -21,11 +21,11 @@ export function AddPhysicalForm({ waterPointId, max }: { waterPointId: string; m
       <Field label="Telefaona (tsy voatery)">
         <Input name="physicalPhone" inputMode="tel" placeholder="034XXXXXXX" />
       </Field>
-      <Field label="Isan&apos;ny siny" hint={`Fetra: ${max} siny.`}>
+      <Field label="Isan’ny siny" hint={`Fetra: ${max} siny.`}>
         <Input name="containersCount" type="number" min={1} max={max} defaultValue={1} required />
       </Field>
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Ampidirana..." : "Ampidiro amin&apos;ny filaharana"}
+        {pending ? "Ampidirana..." : "Ampidiro amin’ny filaharana"}
       </Button>
     </form>
   );

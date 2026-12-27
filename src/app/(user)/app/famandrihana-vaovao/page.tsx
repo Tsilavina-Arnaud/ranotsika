@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ArrowRight, Droplets, MapPin } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { activeSubscriptionWhere } from "@/lib/subscriptions";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 import { getPublicWaterPoints } from "@/features/water-points/queries";
 import { PageHeader, SectionHeading } from "@/components/shared/page";
@@ -22,7 +23,7 @@ export default async function NewReservationPage() {
 
   const [subscription, activeEntry, points] = await Promise.all([
     prisma.subscription.findFirst({
-      where: { userId: session.id, status: "ACTIVE", endsAt: { gte: new Date() } },
+      where: activeSubscriptionWhere(session.id),
       include: { plan: true },
       orderBy: { createdAt: "desc" },
     }),
@@ -73,7 +74,7 @@ export default async function NewReservationPage() {
 
       {subscription?.plan.monthlyQuota != null && (subscription.remainingReservations ?? 0) <= 0 ? (
         <Alert variant="warning" title="Lany ny famandrihanao">
-          Havaozy ny famandrihanao ao amin&apos;ny <Link href="/app/kaontiko" className="font-bold underline">kaontiko</Link> vao afaka mamandrika indray.
+          Havaozy ny famandrihanao ao amin’ny <Link href="/app/kaontiko" className="font-bold underline">kaontiko</Link> vao afaka mamandrika indray.
         </Alert>
       ) : null}
 

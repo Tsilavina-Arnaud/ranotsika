@@ -1,11 +1,13 @@
 export const instant = false;
 
+import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader, StatCard } from "@/components/shared/page";
 import { StatusBadge } from "@/components/shared/status";
 import { buttonStyles } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { prisma } from "@/lib/prisma";
+import { subscriptionValidity } from "@/lib/subscriptions";
 import { requireSuperAdmin } from "@/lib/admin";
 import { formatAriary, formatDateMG } from "@/lib/format";
 import { Prisma, SubscriptionStatus } from "@prisma/client";
@@ -15,7 +17,7 @@ const statuses = ["ACTIVE", "PENDING", "EXPIRED", "CANCELED"] as const;
 export default async function AdminSubscriptionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
   await requireSuperAdmin();
   const params = await searchParams;
@@ -23,6 +25,8 @@ export default async function AdminSubscriptionsPage({
   const status = statuses.includes(params.status as (typeof statuses)[number])
     ? (params.status as SubscriptionStatus)
     : undefined;
+  const currentPage = Math.max(1, Number(params.page) || 1);
+  const perPage = 25;
 
   const where: Prisma.SubscriptionWhereInput = {};
   if (status) where.status = status;
@@ -38,14 +42,16 @@ export default async function AdminSubscriptionsPage({
     prisma.subscription.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: 150,
+      skip: (currentPage - 1) * perPage,
+      take: perPage,
       include: { user: true, plan: true, assignedBy: true },
     }),
-    prisma.subscription.count(),
+    prisma.subscription.count({ where }),
     prisma.subscription.count({ where: { status: "ACTIVE" } }),
     prisma.subscription.count({ where: { status: "PENDING" } }),
     prisma.subscription.count({ where: { status: "EXPIRED" } }),
   ]);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return (
     <div className="space-y-8">
@@ -98,13 +104,12 @@ export default async function AdminSubscriptionsPage({
                   </td>
                   <td className="px-5 py-4">
                     <p className="font-semibold text-heading">{subscription.plan.nameMg}</p>
-                    <p className="text-xs text-muted">{subscription.plan.code}</p>
                   </td>
                   <td className="px-5 py-4 text-muted">{formatAriary(subscription.plan.priceAriary)}</td>
                   <td className="px-5 py-4"><StatusBadge status={subscription.status} /></td>
                   <td className="px-5 py-4">
                     <p className="text-muted">{formatDateMG(subscription.startsAt)}</p>
-                    <p className="text-xs text-muted">hatramin&apos;ny {formatDateMG(subscription.endsAt)}</p>
+                    <p className="text-xs text-muted">{subscriptionValidity(subscription.endsAt)}</p>
                   </td>
                   <td className="px-5 py-4 text-muted">
                     {subscription.remainingReservations == null ? "Tsy voafetra" : subscription.remainingReservations}
@@ -117,6 +122,7 @@ export default async function AdminSubscriptionsPage({
               ))}
             </tbody>
           </table>
+          <Pagination page={currentPage} totalPages={totalPages} total={total} pageSize={perPage} basePath="/admin/famandrihana" searchParams={{ q, status }} />
         </div>
       )}
     </div>

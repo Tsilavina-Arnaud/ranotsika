@@ -2,10 +2,12 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "./prisma";
+import { env } from "./env";
 import { UserRole } from "@prisma/client";
+import { createHash } from "node:crypto";
+import { validateSessionToken, cookieName } from "./session";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret-change-me");
-const cookieName = process.env.AUTH_COOKIE_NAME || "ranotsika_session";
+const secret = new TextEncoder().encode(env.AUTH_SECRET);
 
 export type SessionPayload = {
   sub: string;
@@ -27,30 +29,32 @@ export async function readSessionToken(token: string) {
   return payload as unknown as SessionPayload & { exp: number; iat: number };
 }
 
+function hashSessionToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function registerSession(userId: string, token: string, expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)) {
+  await prisma.session.create({
+    data: { userId, tokenHash: hashSessionToken(token), expiresAt },
+  });
+}
+
+export async function revokeSessionToken(token: string) {
+  await prisma.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
+}
+
+export async function revokeAllUserSessions(userId: string, exceptToken?: string) {
+  const exceptHash = exceptToken ? hashSessionToken(exceptToken) : null;
+  await prisma.session.deleteMany({
+    where: { userId, ...(exceptHash ? { tokenHash: { not: exceptHash } } : {}) },
+  });
+}
+
 export async function getSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(cookieName)?.value;
   if (!token) return null;
-  try {
-    const payload = await readSessionToken(token);
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        role: true,
-        status: true,
-        mustChangePassword: true,
-        fokontany: true,
-        neighborhood: true,
-      },
-    });
-    if (!user || user.status !== "ACTIVE") return null;
-    return user;
-  } catch {
-    return null;
-  }
+  return validateSessionToken(token);
 }
 
 export async function requireRole(roles: UserRole[]) {
@@ -69,6 +73,10 @@ export function setSessionCookie(response: NextResponse, token: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
+}
+
+export function getSessionCookieName() {
+  return cookieName;
 }
 
 export function clearSessionCookie(response: NextResponse) {

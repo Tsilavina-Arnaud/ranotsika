@@ -1,3 +1,5 @@
+export const instant = false;
+
 import { ContentPage } from "@/components/layout/content-page";
 
 export const metadata = { title: "Momba anay" };
@@ -49,7 +51,6 @@ export default function AboutPage() {
           ],
         },
       ]}
-      aside={{ title: "Fampahalalana fototra", items: ["Anarana ofisialy: RANOTSIKA", "Slogan: Mora, Tsotra, Mahomby", "Fiteny: Malagasy", "Fari-potoana: Africa/Antananarivo"] }}
       cta={{ href: "/misoratra-anarana", label: "Hisoratra anarana" }}
     />
   );

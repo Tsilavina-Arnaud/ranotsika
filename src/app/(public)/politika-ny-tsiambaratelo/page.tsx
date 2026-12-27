@@ -1,3 +1,5 @@
+export const instant = false;
+
 import { ContentPage } from "@/components/layout/content-page";
 
 export const metadata = { title: "Politika ny tsiambaratelo" };
@@ -8,7 +10,7 @@ export default function PrivacyPage() {
       title="Politika ny tsiambaratelo"
       description="Ny angona manokana dia ampiasaina handaminana ny filaharana sy ny kaonty, tsy hamidy ary tsy haseho amin'ny mpanjifa hafa."
       blocks={[
-        { heading: "Angona voaangona", bullets: ["Anarana feno sy laharan-telefaona", "Fokontany sy toerana voafaritra", "Famandrihana, laharana ary tantaran'ny filaharana", "Fandoavam-bola sy porofo voatahiry manokana"] },
+        { heading: "Angona voaangona", bullets: ["Anarana feno sy laharan-telefaona", "Fokontany sy toerana voafaritra", "Famandrihana, laharana ary tantaran'ny filaharana", "Laharan’ny fandoavana sy daty voasoratra"] },
         { heading: "Fampiasana ny angona", paragraphs: ["Ampidirina ao amin'ny filaharana ny famandrihana, ampandrenesina ny mpampiasa rehefa manakaiky ny anjarany, ary hamarinina ny fandoavam-bola. Tsy ampiasaina amin'ny dokam-barotra ny angona."] },
         { heading: "Fisehoan'ny angona", paragraphs: ["Ny filaharana hitan'ny mponina dia ahitana laharana sy sata ihany. Tsy aseho ny anarana sy ny laharan-telefaon'ny mpanjifa hafa. Ny mpitantana dia mahita ny angon'ny mpanjifa ao amin'ny toerana tantanany ihany."] },
         { heading: "Fiarovana", bullets: ["Tenimiafina voahashy, tsy voatahiry amin'ny endrika mazava", "Fidirana araka ny andraikitra (RBAC)", "Firaketana ny hetsika ara-pitantanana", "Porofon'ny fandoavana voatahiry manokana"] },

@@ -12,21 +12,36 @@ import { StatusBadge } from "@/components/shared/status";
 import { TicketCard } from "@/components/queue/ticket-card";
 import { EmptyState } from "@/components/ui/feedback";
 import { buttonStyles } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
+import { parsePage } from "@/lib/admin-table";
 import { cancelMyTicketAction } from "../actions";
 
-export default async function MyTicketsPage() {
+const PER_PAGE = 10;
+
+export default async function MyTicketsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/miditra");
   if (session.role !== "USER") redirect(session.role === "SUPER_ADMIN" ? "/admin" : "/mpitantana");
   if (session.mustChangePassword) redirect("/ovaina-tenimiafina");
 
-  const entries = await prisma.queueEntry.findMany({
-    where: { userId: session.id },
-    include: { waterPoint: true },
-    orderBy: { createdAt: "desc" },
-    take: 40,
-  });
-  const activeEntries = entries.filter((entry) => ACTIVE_ENTRY_STATUSES.includes(entry.status));
+  const sp = await searchParams;
+  const currentPage = parsePage(sp.page);
+  const [activeEntries, entries, total] = await Promise.all([
+    prisma.queueEntry.findMany({
+      where: { userId: session.id, status: { in: ACTIVE_ENTRY_STATUSES } },
+      include: { waterPoint: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.queueEntry.findMany({
+      where: { userId: session.id },
+      include: { waterPoint: true },
+      orderBy: { createdAt: "desc" },
+      skip: (currentPage - 1) * PER_PAGE,
+      take: PER_PAGE,
+    }),
+    prisma.queueEntry.count({ where: { userId: session.id } }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
 
   const ranks = await Promise.all(
     activeEntries.map(async (entry) => {
@@ -45,7 +60,7 @@ export default async function MyTicketsPage() {
     <div className="space-y-8">
       <PageHeader
         title="Laharako"
-        description="Ny famandrihanao anio sy ny tantaran&apos;ny laharanao rehetra."
+        description="Ny famandrihanao anio sy ny tantaran’ny laharanao rehetra."
         actions={
           <Link href="/app/famandrihana-vaovao" className={buttonStyles()}>
             <Plus className="h-4 w-4" aria-hidden />
@@ -55,7 +70,7 @@ export default async function MyTicketsPage() {
       />
 
       <section>
-        <SectionHeading title="Laharana mavitrika" description="Asehoy ny kaody eo amin&apos;ny toerana fakana rano." />
+        <SectionHeading title="Laharana mavitrika" description="Asehoy ny kaody eo amin’ny toerana fakana rano." />
         {activeEntries.length === 0 ? (
           <div className="mt-5">
             <EmptyState
@@ -98,7 +113,7 @@ export default async function MyTicketsPage() {
 
       <section className="card-surface overflow-hidden">
         <div className="border-b p-5">
-          <h2 className="section-title">Tantaran&apos;ny laharana</h2>
+          <h2 className="section-title">Tantaran’ny laharana</h2>
         </div>
         {entries.length === 0 ? (
           <div className="p-5"><EmptyState title="Tsy mbola nisy laharana" description="Ny famandrihanao rehetra dia hiseho eto." /></div>
@@ -128,6 +143,7 @@ export default async function MyTicketsPage() {
             </table>
           </div>
         )}
+        <Pagination page={currentPage} totalPages={totalPages} total={total} pageSize={PER_PAGE} basePath="/app/famandrihanako" />
       </section>
     </div>
   );
