@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft, Droplets, ShieldCheck, Smartphone } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { AuthShowcase } from "@/components/auth/auth-showcase";
@@ -20,7 +21,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
 
         <div className="relative my-10">
-          <AuthShowcase />
+          <Suspense fallback={<div className="h-80 w-full max-w-md animate-pulse rounded-[24px] border border-white/10 bg-white/[0.05]" />}>
+            <AuthShowcase />
+          </Suspense>
         </div>
 
         <ul className="relative grid grid-cols-3 gap-4 border-t border-white/15 pt-6 text-xs font-semibold text-blue-50">

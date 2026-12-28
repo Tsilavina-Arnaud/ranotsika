@@ -57,11 +57,7 @@ export default async function WaterPointDetailPage({
         <div className="space-y-6">
           <div className="card-surface overflow-hidden">
             <div className="relative h-64 bg-primary-soft">
-              {point.photoUrl ? (
-                <Image src={point.photoUrl} alt={point.name} fill sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover" />
-              ) : (
-                <div className="flex h-full items-center justify-center"><Droplets className="h-20 w-20 text-primary/30" aria-hidden /></div>
-              )}
+              <Image src={point.photoUrl || "/images/point-eau-cover.jpeg"} alt={point.name} fill sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover" />
             </div>
             <div className="p-6">
               <h2 className="text-lg font-bold text-heading">Momba ity toerana ity</h2>

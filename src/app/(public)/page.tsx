@@ -20,13 +20,13 @@ import { buttonStyles } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionHeading } from "@/components/shared/page";
 
-const heroPhoto = "https://images.unsplash.com/photo-1714327676794-7f8863501daf?auto=format&fit=crop&w=1400&q=80";
+const heroPhoto = "/images/hero.png";
 
 const steps = [
-  { title: "Misoratra anarana", text: "Ampidiro ny anaranao, ny laharan-telefaonao sy ny fokontaninao.", icon: Users },
-  { title: "Misafidiana toerana", text: "Jereo ireo toerana fakana rano akaiky anao sy ny satany.", icon: MapPin },
-  { title: "Mamandrika toerana", text: "Raiso ny laharanao amin’ny filaharana tokana, tsy mila mijanona eny an-toerana.", icon: Droplets },
-  { title: "Araho ny filaharana", text: "Fantaro ny anjaranao ary tongava rehefa manakaiky ny tour.", icon: BellRing },
+  { title: "Misoratra anarana", text: "Ampidiro ny anaranao, ny laharan-telefaonao sy ny fokontaninao.", icon: Users, image: "/images/inscription_comment_ca_marche.png" },
+  { title: "Misafidiana toerana", text: "Jereo ireo toerana fakana rano akaiky anao sy ny satany.", icon: MapPin, image: "/images/comment_ca_marche_choix_point_eau.png" },
+  { title: "Mamandrika toerana", text: "Raiso ny laharanao amin’ny filaharana tokana, tsy mila mijanona eny an-toerana.", icon: Droplets, image: "/images/reservation.jpeg" },
+  { title: "Araho ny filaharana", text: "Fantaro ny anjaranao ary tongava rehefa manakaiky ny tour.", icon: BellRing, image: "/images/recuperation_d_eaux.jpeg" },
 ];
 
 const plans = [
@@ -119,8 +119,7 @@ export default async function HomePage() {
             <div className="animate-float absolute -left-10 -top-8 hidden h-32 w-32 rounded-full bg-secondary-soft sm:block" aria-hidden />
             <div className="relative overflow-hidden rounded-[28px] border bg-primary-soft p-5 shadow-[0_18px_50px_rgba(8,43,99,0.16)]">
               <div className="relative mb-5 h-44 overflow-hidden rounded-2xl">
-                <Image src={heroPhoto} alt="Sary ohatra: olona maka rano sy mitondra siny" fill sizes="(max-width: 1024px) 100vw, 420px" className="object-cover" priority />
-                <span className="absolute bottom-2 left-2 rounded-full bg-surface/90 px-2.5 py-1 text-[10px] font-semibold text-heading">Sary ohatra</span>
+                <Image src={heroPhoto} alt="Olona maka rano sy mitondra siny" fill sizes="(max-width: 1024px) 100vw, 420px" className="object-cover" priority />
               </div>
               <div className="rounded-[22px] border border-border bg-surface p-4 shadow-[0_4px_18px_rgba(8,43,99,0.08)]">
                 <div className="flex items-center justify-between">
@@ -154,13 +153,18 @@ export default async function HomePage() {
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, index) => (
             <Reveal key={step.title} delay={index * 70}>
-              <div className="card-surface hover-lift h-full p-6">
-                <div className="flex items-center justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary"><step.icon className="h-5 w-5" aria-hidden /></span>
-                  <span className="text-xs font-bold text-muted">{String(index + 1).padStart(2, "0")}</span>
+              <div className="card-surface hover-lift h-full overflow-hidden">
+                <div className="relative h-36 bg-primary-soft">
+                  <Image src={step.image} alt={step.title} fill sizes="(max-width: 768px) 100vw, 25vw" className="object-cover" />
                 </div>
-                <h3 className="mt-5 text-base font-bold text-heading">{step.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-muted">{step.text}</p>
+                <div className="p-6">
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary"><step.icon className="h-5 w-5" aria-hidden /></span>
+                    <span className="text-xs font-bold text-muted">{String(index + 1).padStart(2, "0")}</span>
+                  </div>
+                  <h3 className="mt-5 text-base font-bold text-heading">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted">{step.text}</p>
+                </div>
               </div>
             </Reveal>
           ))}
@@ -206,13 +210,22 @@ export default async function HomePage() {
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <SectionHeading title="Natao hanamora ny fakana rano" description="Lava ny fiandrasana eny amin’ny toerana fakana rano. RANOTSIKA dia mampifandray ny mponina sy ny tompon'andraikitra ao amin’ny filaharana iray." />
-        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {["Mihena ny fiandrasana", "Filaharana voalamina", "Fampandrenesana mazava", "Fitantanana mora"].map((title, index) => (
-            <Reveal key={title} delay={index * 70}>
-              <div className="hover-lift h-full rounded-2xl border-l-4 border-primary bg-surface p-5 shadow-[0_2px_12px_rgba(8,43,99,0.05)]">
-                <p className="text-xs font-bold text-secondary-dark">{String(index + 1).padStart(2, "0")}</p>
-                <h3 className="mt-2 font-bold text-heading">{title}</h3>
-                <p className="mt-1 text-sm leading-6 text-muted">Filaharana tokana, azo arahina, ary tantanana amin’ny fomba mangarahara.</p>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {[
+            { title: "Mihena ny fiandrasana", image: "/images/avantage-attente.jpeg", text: "Mahazo laharana mialoha ianao, ka tsy mijanona ela eny an-toerana." },
+            { title: "Filaharana voalamina", image: "/images/avantage-gestion.jpeg", text: "Filaharana tokana, azo arahina, ary tantanana amin’ny fomba mangarahara." },
+            { title: "Fampandrenesana mazava", image: "/images/avantage-notifications.jpeg", text: "Araho ny toeranao ary fantaro rehefa manakaiky ny anjaranao." },
+          ].map((item, index) => (
+            <Reveal key={item.title} delay={index * 70}>
+              <div className="card-surface hover-lift h-full overflow-hidden">
+                <div className="relative h-44">
+                  <Image src={item.image} alt={item.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
+                </div>
+                <div className="border-l-4 border-primary p-5">
+                  <p className="text-xs font-bold text-secondary-dark">{String(index + 1).padStart(2, "0")}</p>
+                  <h3 className="mt-2 font-bold text-heading">{item.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted">{item.text}</p>
+                </div>
               </div>
             </Reveal>
           ))}
