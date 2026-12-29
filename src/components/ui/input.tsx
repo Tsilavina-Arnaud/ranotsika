@@ -1,15 +1,54 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Clock3, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const pickerTypes = ["date", "datetime-local", "time"] as const;
+
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  function Input({ className, type = "text", ...props }, ref) {
+  function Input({ className, type = "text", disabled, ...props }, ref) {
+    const innerRef = React.useRef<HTMLInputElement | null>(null);
+    React.useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
+
+    if ((pickerTypes as readonly string[]).includes(type)) {
+      const Icon = type === "time" ? Clock3 : CalendarDays;
+      return (
+        <div
+          className={cn(
+            "group relative flex w-full items-center rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(8,43,99,0.03)] transition-all hover:border-primary/40 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/12 has-disabled:cursor-not-allowed has-disabled:bg-neutral-soft",
+            className,
+          )}
+          onClick={(event) => {
+            if (event.target !== innerRef.current && innerRef.current && !disabled) {
+              innerRef.current.focus();
+              try {
+                innerRef.current.showPicker?.();
+              } catch {
+                // Fallback to native behavior when showPicker is unavailable.
+              }
+            }
+          }}
+        >
+          <span className="pointer-events-none absolute left-3 flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary-dark transition-colors group-focus-within:bg-primary-solid group-focus-within:text-on-primary">
+            <Icon className="h-4 w-4" aria-hidden />
+          </span>
+          <input
+            ref={innerRef}
+            type={type}
+            disabled={disabled}
+            className="h-[52px] w-full min-w-0 cursor-pointer rounded-xl bg-transparent pl-13 pr-3 text-sm font-semibold text-foreground tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:text-muted [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-50 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-90 [&::-webkit-date-and-time-value]:text-left"
+            {...props}
+          />
+        </div>
+      );
+    }
+
     return (
       <input
-        ref={ref}
+        ref={innerRef}
         type={type}
+        disabled={disabled}
         className={cn(
           "h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-sm text-foreground shadow-[0_1px_2px_rgba(8,43,99,0.03)] transition-colors placeholder:text-muted hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/12 disabled:cursor-not-allowed disabled:bg-neutral-soft",
           className,

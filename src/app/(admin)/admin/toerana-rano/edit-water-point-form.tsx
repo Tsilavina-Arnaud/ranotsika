@@ -5,6 +5,8 @@ import { updateWaterPointAction, type AdminActionState } from "../actions";
 import { ActionStateFeedback } from "@/components/admin/crud-ui";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { OpeningScheduleFields } from "./opening-schedule-fields";
+import { LocationCoordinatesField } from "./location-coordinates-field";
 
 const initialState: AdminActionState = {};
 
@@ -75,10 +77,8 @@ export function EditWaterPointForm({ point }: { point: EditableWaterPoint }) {
         <Field label="Fetra siny isaky ny olona">
           <Input name="maxContainersPerPerson" type="number" min={1} max={50} defaultValue={point.maxContainersPerPerson} required />
         </Field>
-        <Field label="Ora fisokafana"><Input name="openingHours" defaultValue={point.openingHours ?? ""} placeholder="05:00 - 18:00" /></Field>
-        <Field label="Andro fisokafana"><Input name="openingDays" defaultValue={point.openingDays ?? ""} placeholder="Alatsinainy - Asabotsy" /></Field>
-        <Field label="Latitude"><Input name="latitude" inputMode="decimal" defaultValue={point.latitude ?? ""} placeholder="-18.8792" /></Field>
-        <Field label="Longitude"><Input name="longitude" inputMode="decimal" defaultValue={point.longitude ?? ""} placeholder="47.5079" /></Field>
+        <OpeningScheduleFields defaultHours={point.openingHours} defaultDays={point.openingDays} />
+        <LocationCoordinatesField defaultLatitude={point.latitude} defaultLongitude={point.longitude} />
         <Field label="Faharetana amin'ny antso (minitra)">
           <Input name="gracePeriodMinutes" type="number" min={1} max={120} defaultValue={point.gracePeriodMinutes} required />
         </Field>

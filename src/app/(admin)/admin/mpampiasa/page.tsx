@@ -21,7 +21,6 @@ import { requireSuperAdmin } from "@/lib/admin";
 import { formatDateMG, serviceDayStart } from "@/lib/format";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 import { Prisma, UserRole, AccountStatus } from "@prisma/client";
-import { UserControls } from "./user-controls";
 import { CreateUserForm } from "./create-user-form";
 import { EditUserForm } from "./edit-user-form";
 import { deleteUserAction } from "../actions";
@@ -133,7 +132,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const activeFilterCount = [role, status, plan, verified, fokontany].filter(Boolean).length;
-  const planOptions = plans.map((item) => ({ code: item.code, name: item.nameMg, durationDays: item.durationDays }));
   const filterPlanOptions = [
     { value: "", label: "Famandrihana rehetra" },
     { value: "NONE", label: "Tsy misy famandrihana" },
@@ -259,16 +257,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                                 <div><dt className="text-xs text-muted">Laharana anio</dt><dd className="font-medium text-heading">{ticket?.ticketCode ?? "-"}</dd></div>
                                 {subscription ? <div><dt className="text-xs text-muted">Sisa famandrihana</dt><dd className="font-medium text-heading">{subscription.remainingReservations == null ? "Tsy voafetra" : subscription.remainingReservations}</dd></div> : null}
                               </dl>
-                              <div className="border-t pt-4">
-                                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Omeo famandrihana</p>
-                                <UserControls
-                                  userId={user.id}
-                                  role={user.role}
-                                  status={user.status}
-                                  planCode={subscription?.plan.code}
-                                  plans={planOptions}
-                                />
-                              </div>
                             </div>
                           </CrudViewTrigger>
                           <CrudEditTrigger ariaLabel={`Hanova ${user.fullName}`} title="Hanova ny kaonty" description={user.fullName}>

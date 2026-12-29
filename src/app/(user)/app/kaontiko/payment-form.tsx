@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useMemo } from "react";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { submitManualPaymentAction, type PaymentState } from "./actions";
 import { Alert } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,13 @@ export function PaymentForm({
   waterPoints: { id: string; name: string; fokontany: string }[];
 }) {
   const [state, action, pending] = useActionState(submitManualPaymentAction, initialState);
+  const { todayDate, minDate } = useMemo(() => {
+    const timeZone = "Africa/Antananarivo";
+    const todayDate = formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd");
+    const midnight = fromZonedTime(`${todayDate}T00:00:00`, timeZone);
+    const minDate = formatInTimeZone(new Date(midnight.getTime() - 30 * 86_400_000), timeZone, "yyyy-MM-dd");
+    return { todayDate, minDate };
+  }, []);
 
   return (
     <form action={action} className="mt-5 space-y-4">
@@ -64,8 +72,8 @@ export function PaymentForm({
         <Input name="externalReference" required minLength={4} placeholder="Ohatra: MV260321ABC123" />
       </Field>
 
-      <Field label="Daty nandefasana" hint="Tsy ambony izao, ary tsy lasa > 30 andro.">
-        <Input name="transferDate" type="date" required />
+      <Field label="Daty nandefasana" hint="Daty ankehitriny no efa voasokajy. Azafady jereo raha mifanaraka amin'ny SMS ny operatera.">
+        <Input name="transferDate" type="date" defaultValue={todayDate} min={minDate} max={todayDate} required />
       </Field>
 
       <Button type="submit" disabled={pending} className="w-full">

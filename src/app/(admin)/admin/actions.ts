@@ -2,6 +2,7 @@
 
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { Prisma, PaymentStatus, SubscriptionPlanCode, UserRole, AccountStatus, WaterPointStatus } from "@prisma/client";
 import { z } from "zod";
 import { audit, requireSuperAdmin } from "@/lib/admin";
@@ -12,6 +13,8 @@ import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { serviceDayStart } from "@/lib/format";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
+import { geocodeWaterPointAddress } from "@/lib/geocoding";
+import { backfillWaterPointCoordinates } from "@/features/water-points/geocode-backfill";
 
 export type AdminActionState = { error?: string; success?: string; temporaryPassword?: string };
 
@@ -149,6 +152,38 @@ async function requireAdmin() {
   return admin;
 }
 
+async function resolveWaterPointCoordinates(input: {
+  name: string;
+  address: string;
+  fokontany: string;
+  neighborhood: string;
+  commune: string;
+  district: string;
+  region: string;
+  latitudeRaw?: string;
+  longitudeRaw?: string;
+  fallback?: { latitude: number | null; longitude: number | null };
+  skipAuto?: boolean;
+}): Promise<{ latitude: number | null; longitude: number | null; error?: undefined } | { latitude?: undefined; longitude?: undefined; error: string }> {
+  const latRaw = (input.latitudeRaw || "").trim();
+  const lngRaw = (input.longitudeRaw || "").trim();
+  if (latRaw && lngRaw) {
+    const latitude = Number(latRaw);
+    const longitude = Number(lngRaw);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+      return { error: "Tsy mety ny toerana amin'ny sarintany." };
+    }
+    return { latitude, longitude };
+  }
+
+  if (!input.skipAuto) {
+    const auto = await geocodeWaterPointAddress(input, { maxAttempts: 3 }).catch(() => null);
+    if (auto) return { latitude: auto.latitude, longitude: auto.longitude };
+  }
+
+  return { latitude: input.fallback?.latitude ?? null, longitude: input.fallback?.longitude ?? null };
+}
+
 export async function createWaterPointAction(_: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const admin = await requireAdmin();
   const parsed = waterPointSchema.safeParse(Object.fromEntries(formData.entries()));
@@ -158,12 +193,21 @@ export async function createWaterPointAction(_: AdminActionState, formData: Form
   const managerPhone = normalizeMgPhone(data.managerPhone);
   if (!mgPhoneRegex.test(managerPhone)) return { error: "Laharan-telefaonan'ny tompon'andraikitra tsy mety." };
 
-  const latitude = data.latitude ? Number(data.latitude) : null;
-  const longitude = data.longitude ? Number(data.longitude) : null;
+  const coords = await resolveWaterPointCoordinates({
+    name: data.name,
+    address: data.address,
+    fokontany: data.fokontany,
+    neighborhood: data.neighborhood,
+    commune: data.commune,
+    district: data.district,
+    region: data.region,
+    latitudeRaw: data.latitude,
+    longitudeRaw: data.longitude,
+  });
+  if (coords.error) return { error: coords.error };
+  const { latitude, longitude } = coords;
+
   const averageServiceMinutes = data.averageServiceMinutes ? Number(data.averageServiceMinutes) : null;
-  if ((latitude !== null && !Number.isFinite(latitude)) || (longitude !== null && !Number.isFinite(longitude))) {
-    return { error: "Tsy mety ny toerana amin'ny sarintany." };
-  }
   if (averageServiceMinutes !== null && !Number.isFinite(averageServiceMinutes)) {
     return { error: "Tsy mety ny salan'isa ora fanompoana." };
   }
@@ -231,6 +275,9 @@ export async function createWaterPointAction(_: AdminActionState, formData: Form
     });
 
     revalidateAdmin(slug);
+    if (latitude == null || longitude == null) {
+      after(() => backfillWaterPointCoordinates({ limit: 1 }));
+    }
     return { success: "Toerana rano voaforona.", temporaryPassword };
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "CONFIRM_PROMOTION") return { error: "Ity laharana ity dia an'ny mpampiasa. Tsoina ny sary fampitandremana mba hanampiana azy ho tompon'andraikitra." };
@@ -562,18 +609,55 @@ export async function updateWaterPointAction(_: AdminActionState, formData: Form
   if (!parsed.success) return { error: parsed.error.issues[0]?.message || "Tsy mety ny angona." };
 
   const data = parsed.data;
-  const existing = await prisma.waterPoint.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, managerPhone: true } });
+  const existing = await prisma.waterPoint.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      id: true,
+      slug: true,
+      managerPhone: true,
+      name: true,
+      address: true,
+      fokontany: true,
+      neighborhood: true,
+      commune: true,
+      district: true,
+      region: true,
+      latitude: true,
+      longitude: true,
+    },
+  });
   if (!existing) return { error: "Tsy hita ny toerana rano." };
 
   const managerPhone = data.managerPhone ? normalizeMgPhone(data.managerPhone) : null;
   if (managerPhone && !mgPhoneRegex.test(managerPhone)) return { error: "Laharan-telefaonan'ny tompon'andraikitra tsy mety." };
 
-  const latitude = data.latitude ? Number(data.latitude) : null;
-  const longitude = data.longitude ? Number(data.longitude) : null;
+  const hasManualCoords = Boolean(data.latitude?.trim() && data.longitude?.trim());
+  const locationChanged =
+    existing.name !== data.name ||
+    existing.address !== data.address ||
+    existing.fokontany !== data.fokontany ||
+    existing.neighborhood !== data.neighborhood ||
+    existing.commune !== data.commune ||
+    existing.district !== data.district;
+  const missingExistingCoords = existing.latitude == null || existing.longitude == null;
+
+  const coords = await resolveWaterPointCoordinates({
+    name: data.name,
+    address: data.address,
+    fokontany: data.fokontany,
+    neighborhood: data.neighborhood,
+    commune: data.commune,
+    district: data.district,
+    region: data.region,
+    latitudeRaw: data.latitude,
+    longitudeRaw: data.longitude,
+    fallback: existing,
+    skipAuto: !hasManualCoords && !missingExistingCoords && !locationChanged,
+  });
+  if (coords.error) return { error: coords.error };
+  const { latitude, longitude } = coords;
+
   const averageServiceMinutes = data.averageServiceMinutes ? Number(data.averageServiceMinutes) : null;
-  if ((latitude !== null && !Number.isFinite(latitude)) || (longitude !== null && !Number.isFinite(longitude))) {
-    return { error: "Tsy mety ny toerana amin'ny sarintany." };
-  }
   if (averageServiceMinutes !== null && !Number.isFinite(averageServiceMinutes)) {
     return { error: "Tsy mety ny salan'isa ora fanompoana." };
   }
@@ -627,6 +711,9 @@ export async function updateWaterPointAction(_: AdminActionState, formData: Form
     });
 
     revalidateAdmin(existing.slug ?? undefined);
+    if (latitude == null || longitude == null) {
+      after(() => backfillWaterPointCoordinates({ limit: 1 }));
+    }
     return { success: "Nohavaozina ny toerana rano." };
   } catch {
     return { error: "Tsy afaka nanavao ny toerana rano." };

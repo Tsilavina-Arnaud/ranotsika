@@ -76,7 +76,6 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
 
       <Field
         label="Laharan-telefaona"
-        hint="Laharana malagasy manomboka amin'ny 03, ohatra: 034 12 345 67"
         error={errors.phone}
       >
         <Input

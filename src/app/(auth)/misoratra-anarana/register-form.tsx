@@ -161,7 +161,7 @@ export function RegisterForm() {
 
           {step === 0 ? (
             <div className="space-y-5">
-              <Field label="Anarana feno *" error={errors.fullName} hint="Anarana sy fanampin-anarana">
+              <Field label="Anarana feno *" error={errors.fullName}>
                 <Input
                   name="fullName"
                   required
@@ -173,7 +173,7 @@ export function RegisterForm() {
                   className={errors.fullName ? "border-danger" : undefined}
                 />
               </Field>
-              <Field label="Laharan-telefaona *" error={errors.phone} hint="Laharana malagasy manomboka amin'ny 03, ohatra: 034 12 345 67">
+              <Field label="Laharan-telefaona *" error={errors.phone}>
                 <Input
                   name="phone"
                   type="tel"

@@ -1,6 +1,7 @@
 export const instant = false;
 
 import Link from "next/link";
+import { after } from "next/server";
 import { Droplets, ExternalLink } from "lucide-react";
 import { Prisma, WaterPointKind, WaterPointStatus } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/admin";
@@ -26,6 +27,7 @@ import { setWaterPointStatusAction, deleteWaterPointAction } from "../actions";
 import { CreateWaterPointForm } from "./create-form";
 import { AssignManagerForm } from "./assign-manager-form";
 import { EditWaterPointForm } from "./edit-water-point-form";
+import { backfillWaterPointCoordinates } from "@/features/water-points/geocode-backfill";
 
 const BASE_PATH = "/admin/toerana-rano";
 const statuses = [
@@ -139,6 +141,8 @@ export default async function AdminWaterPointsPage({ searchParams }: { searchPar
   const regionOptions = [{ value: "", label: "Faritra rehetra" }, ...allRegions.map((item) => ({ value: item.region, label: item.region }))];
   const districtOptions = [{ value: "", label: "Distrika rehetra" }, ...allDistricts.map((item) => ({ value: item.district, label: item.district }))];
   const managerOptions = [{ value: "", label: "Tompon'andraikitra rehetra" }, ...managers.map((item) => ({ value: item.phone, label: `${item.fullName} (${item.phone})` }))];
+
+  after(() => backfillWaterPointCoordinates({ limit: 2, search: q || undefined, region: region || undefined, district: district || undefined }));
 
   return (
     <div className="space-y-8">

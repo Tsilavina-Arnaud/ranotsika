@@ -89,14 +89,25 @@ export function WaterPointExplorer({
   const [location, setLocation] = useState<Coords | null>(null);
   const [locating, setLocating] = useState(false);
   const [page, setPage] = useState(1);
+  const [extraCoords, setExtraCoords] = useState<Record<string, Coords>>({});
+  const attemptedIds = useRef<Set<string>>(new Set());
+  const backfillBatches = useRef(0);
   const pageSize = 9;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<{ setView: (...a: unknown[]) => unknown; fitBounds: (...a: unknown[]) => unknown; remove: () => void } | null>(null);
   const markersLayer = useRef<LeafletLayerGroup | null>(null);
 
+  const pointsWithCoords = useMemo(
+    () => points.map((point) => {
+      const coords = extraCoords[point.id];
+      return coords ? { ...point, ...coords } : point;
+    }),
+    [points, extraCoords],
+  );
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const list = points.filter((point) => {
+    const list = pointsWithCoords.filter((point) => {
       const matchesTerm = !term || [point.name, point.address, point.fokontany, point.commune, point.district, point.region].some((value) => value.toLowerCase().includes(term));
       return matchesTerm && (!region || point.region === region) && (!district || point.district === district);
     });
@@ -108,7 +119,7 @@ export function WaterPointExplorer({
       });
     }
     return list;
-  }, [points, search, region, district, location]);
+  }, [pointsWithCoords, search, region, district, location]);
 
   const nearby = useMemo(() => {
     if (!location) return [];
@@ -215,6 +226,59 @@ export function WaterPointExplorer({
       }
     };
   }, []);
+
+  useEffect(() => {
+    attemptedIds.current = new Set();
+    backfillBatches.current = 0;
+  }, [search, region, district]);
+
+  useEffect(() => {
+    if (backfillBatches.current >= 8) return;
+    const candidates = filtered
+      .filter((point) => point.latitude == null || point.longitude == null)
+      .map((point) => point.id)
+      .filter((id) => !attemptedIds.current.has(id))
+      .slice(0, 6);
+    if (candidates.length === 0) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      backfillBatches.current += 1;
+      candidates.forEach((id) => attemptedIds.current.add(id));
+      void (async () => {
+        try {
+          const response = await fetch("/api/water-points/geocode-missing", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              q: search.trim() || undefined,
+              region: region || undefined,
+              district: district || undefined,
+            }),
+            signal: controller.signal,
+          });
+          if (!response.ok) return;
+          const data = (await response.json()) as { updated?: Array<{ id: string; latitude: number; longitude: number }> };
+          const updated = data.updated ?? [];
+          if (updated.length === 0) return;
+          setExtraCoords((prev) => {
+            const next = { ...prev };
+            for (const item of updated) {
+              next[item.id] = { latitude: item.latitude, longitude: item.longitude };
+            }
+            return next;
+          });
+        } catch {
+          // Recherche/filtrage continuera à fonctionner même si le géocodage échoue.
+        }
+      })();
+    }, search.trim() ? 900 : 1800);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [filtered, search, region, district]);
 
   return (
     <div className="space-y-6">

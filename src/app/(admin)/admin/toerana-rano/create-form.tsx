@@ -5,6 +5,8 @@ import { createWaterPointAction, type AdminActionState } from "../actions";
 import { Alert } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { OpeningScheduleFields } from "./opening-schedule-fields";
+import { LocationCoordinatesField } from "./location-coordinates-field";
 
 const initialState: AdminActionState = {};
 
@@ -61,10 +63,8 @@ export function CreateWaterPointForm() {
         <Field label="Fetra siny isaky ny olona">
           <Input name="maxContainersPerPerson" type="number" min={1} max={50} defaultValue={4} required />
         </Field>
-        <Field label="Ora fisokafana"><Input name="openingHours" placeholder="05:00 - 18:00" /></Field>
-        <Field label="Andro fisokafana"><Input name="openingDays" placeholder="Alatsinainy - Asabotsy" /></Field>
-        <Field label="Latitude"><Input name="latitude" inputMode="decimal" placeholder="-18.8792" /></Field>
-        <Field label="Longitude"><Input name="longitude" inputMode="decimal" placeholder="47.5079" /></Field>
+        <OpeningScheduleFields defaultHours="05:00 - 18:00" defaultDays="Alatsinainy - Sabotsy" />
+        <LocationCoordinatesField />
         <Field label="Faharetana amin'ny antso (minitra)">
           <Input name="gracePeriodMinutes" type="number" min={1} max={120} defaultValue={10} required />
         </Field>

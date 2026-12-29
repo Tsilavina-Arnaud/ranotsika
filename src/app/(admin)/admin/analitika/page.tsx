@@ -1,5 +1,6 @@
 export const instant = false;
 
+import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
@@ -98,26 +99,52 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   }));
   const totalRevenue = revenueByOperator.reduce((sum, row) => sum + row.value, 0);
   const hasData = t.total > 0 || totalRevenue > 0;
+  const fromStr = dateInputValue(from);
+  const toStr = dateInputValue(to);
+  const presets = [7, 30, 90].map((days) => {
+    const start = new Date(today);
+    start.setDate(start.getDate() - (days - 1));
+    const startStr = dateInputValue(start);
+    const sp = new URLSearchParams({ from: startStr, to: toStr });
+    if (waterPointId) sp.set("waterPointId", waterPointId);
+    return {
+      days,
+      href: `/admin/analitika?${sp.toString()}`,
+      active: fromStr === startStr && toStr === dateInputValue(today),
+    };
+  });
 
   return (
     <div className="space-y-8">
       <PageHeader title="Analitika" description="Statistika tena izy avy amin'ny angon-drakitra PostgreSQL." />
 
-      <form className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-end" method="get">
-        <label className="space-y-1 text-xs font-bold text-muted">Manomboka
-          <Input type="date" name="from" defaultValue={dateInputValue(from)} />
-        </label>
-        <label className="space-y-1 text-xs font-bold text-muted">Hatramin’ny
-          <Input type="date" name="to" defaultValue={dateInputValue(to)} />
-        </label>
-        <label className="space-y-1 text-xs font-bold text-muted">Toerana
-          <Select name="waterPointId" defaultValue={waterPointId} className="sm:w-64">
-            <option value="">Toerana rehetra</option>
-            {waterPoints.map((point) => <option key={point.id} value={point.id}>{point.name}</option>)}
-          </Select>
-        </label>
-        <button type="submit" className={buttonStyles()}>Haseho</button>
-      </form>
+      <div className="card-surface space-y-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-muted">Fe-potoana mijery haingana</span>
+          <div className="flex flex-wrap gap-2">
+            {presets.map((preset) => (
+              <Link key={preset.days} href={preset.href} className={buttonStyles({ variant: preset.active ? "primary" : "outline", size: "sm" })}>
+                {preset.days} andro
+              </Link>
+            ))}
+          </div>
+        </div>
+        <form className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_auto] lg:items-end" method="get">
+          <label className="space-y-1.5 text-xs font-semibold text-heading">Manomboka
+            <Input type="date" name="from" defaultValue={fromStr} max={toStr} />
+          </label>
+          <label className="space-y-1.5 text-xs font-semibold text-heading">Hatramin’ny
+            <Input type="date" name="to" defaultValue={toStr} min={fromStr} />
+          </label>
+          <label className="space-y-1.5 text-xs font-semibold text-heading">Toerana
+            <Select name="waterPointId" defaultValue={waterPointId} className="sm:w-full">
+              <option value="">Toerana rehetra</option>
+              {waterPoints.map((point) => <option key={point.id} value={point.id}>{point.name}</option>)}
+            </Select>
+          </label>
+          <button type="submit" className={buttonStyles()}>Haseho</button>
+        </form>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Famandrihana" value={t.total} />
