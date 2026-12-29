@@ -1,8 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, Check, ChevronDown, Clock3, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/ui/date-picker";
+import { TimePicker } from "@/components/ui/time-picker";
+import { DateTimePicker } from "@/components/ui/datetime-picker";
 
 const pickerTypes = ["date", "datetime-local", "time"] as const;
 
@@ -12,35 +15,74 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     React.useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
 
     if ((pickerTypes as readonly string[]).includes(type)) {
-      const Icon = type === "time" ? Clock3 : CalendarDays;
-      return (
-        <div
-          className={cn(
-            "group relative flex w-full items-center rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(8,43,99,0.03)] transition-all hover:border-primary/40 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/12 has-disabled:cursor-not-allowed has-disabled:bg-neutral-soft",
-            className,
-          )}
-          onClick={(event) => {
-            if (event.target !== innerRef.current && innerRef.current && !disabled) {
-              innerRef.current.focus();
-              try {
-                innerRef.current.showPicker?.();
-              } catch {
-                // Fallback to native behavior when showPicker is unavailable.
+      const { name, value, defaultValue, onChange, required, id, min, max, placeholder, ...rest } = props;
+      const ariaDescribedBy = rest["aria-describedby"] as string | undefined;
+      if (type === "date") {
+        return (
+          <DatePicker
+            id={id}
+            name={name}
+            value={value as string | undefined}
+            defaultValue={defaultValue as string | undefined}
+            onChange={(next) => {
+              if (onChange) {
+                const target = { name, value: next } as unknown as EventTarget & HTMLInputElement;
+                onChange({ target, currentTarget: target } as unknown as React.ChangeEvent<HTMLInputElement>);
               }
+            }}
+            min={typeof min === "string" ? min : undefined}
+            max={typeof max === "string" ? max : undefined}
+            required={required}
+            disabled={disabled}
+            className={className}
+            placeholder={placeholder}
+            aria-describedby={ariaDescribedBy}
+          />
+        );
+      }
+
+      if (type === "time") {
+        return (
+          <TimePicker
+            id={id}
+            name={name}
+            value={value as string | undefined}
+            defaultValue={defaultValue as string | undefined}
+            onChange={(next) => {
+              if (onChange) {
+                const target = { name, value: next } as unknown as EventTarget & HTMLInputElement;
+                onChange({ target, currentTarget: target } as unknown as React.ChangeEvent<HTMLInputElement>);
+              }
+            }}
+            required={required}
+            disabled={disabled}
+            className={className}
+            placeholder={placeholder}
+            aria-describedby={ariaDescribedBy}
+          />
+        );
+      }
+
+      return (
+        <DateTimePicker
+          id={id}
+          name={name}
+          value={value as string | undefined}
+          defaultValue={defaultValue as string | undefined}
+          onChange={(next) => {
+            if (onChange) {
+              const target = { name, value: next } as unknown as EventTarget & HTMLInputElement;
+              onChange({ target, currentTarget: target } as unknown as React.ChangeEvent<HTMLInputElement>);
             }
           }}
-        >
-          <span className="pointer-events-none absolute left-3 flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary-dark transition-colors group-focus-within:bg-primary-solid group-focus-within:text-on-primary">
-            <Icon className="h-4 w-4" aria-hidden />
-          </span>
-          <input
-            ref={innerRef}
-            type={type}
-            disabled={disabled}
-            className="h-[52px] w-full min-w-0 cursor-pointer rounded-xl bg-transparent pl-13 pr-3 text-sm font-semibold text-foreground tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:text-muted [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-50 [&::-webkit-calendar-picker-indicator]:transition-opacity hover:[&::-webkit-calendar-picker-indicator]:opacity-90 [&::-webkit-date-and-time-value]:text-left"
-            {...props}
-          />
-        </div>
+          min={typeof min === "string" ? min : undefined}
+          max={typeof max === "string" ? max : undefined}
+          required={required}
+          disabled={disabled}
+          className={className}
+          placeholder={placeholder}
+          aria-describedby={ariaDescribedBy}
+        />
       );
     }
 
