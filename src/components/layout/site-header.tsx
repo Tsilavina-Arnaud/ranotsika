@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { getSession } from "@/lib/auth";
 import { SiteHeaderClient } from "./site-header-client";
 
@@ -8,6 +9,7 @@ const spaces = {
 } as const;
 
 export default async function SiteHeader() {
+  await io();
   const session = await getSession();
   return <SiteHeaderClient space={session ? spaces[session.role] : null} />;
 }
