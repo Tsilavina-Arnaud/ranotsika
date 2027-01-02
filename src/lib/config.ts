@@ -27,6 +27,22 @@ export async function getPaymentNumbers(): Promise<PaymentNumbers> {
   }
 }
 
+export const DEFAULT_BOOKING_CUTOFF_HOUR = 18;
+export const BOOKING_CUTOFF_SETTING_KEY = "booking_cutoff_hour";
+
+export async function getBookingCutoffHour(): Promise<number> {
+  try {
+    const setting = await prisma.platformSetting.findUnique({ where: { key: BOOKING_CUTOFF_SETTING_KEY } });
+    const raw = setting?.value;
+    const hour = typeof raw === "number" ? raw : raw && typeof raw === "object" ? (raw as { hour?: unknown }).hour : undefined;
+    const parsed = Number(hour);
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 23) return parsed;
+  } catch {
+    return DEFAULT_BOOKING_CUTOFF_HOUR;
+  }
+  return DEFAULT_BOOKING_CUTOFF_HOUR;
+}
+
 export async function getPlatformText(key: string, fallback = "") {
   try {
     const setting = await prisma.platformSetting.findUnique({ where: { key } });

@@ -1,13 +1,17 @@
 export const instant = false;
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { destinationForSession, getSession } from "@/lib/auth";
 import { RegisterForm } from "./register-form";
 
 export const metadata = { title: "Hisoratra anarana" };
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  const session = await getSession();
+  if (session) redirect(destinationForSession(session));
   return (
     <div className="space-y-6">
       <div className="space-y-2">

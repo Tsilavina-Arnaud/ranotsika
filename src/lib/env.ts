@@ -34,48 +34,62 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
+export function isProductionEnv() {
+  return env.APP_ENV === "production" || env.NODE_ENV === "production";
+}
+
+function isProductionBuildPhase() {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}
+
+export function isProductionRuntime() {
+  return env.APP_ENV === "production" || (env.NODE_ENV === "production" && !isProductionBuildPhase());
+}
+
 export function paymentWebhookSecret(): string {
-  return env.PAYMENT_WEBHOOK_SECRET ?? (env.APP_ENV === "production" ? "" : "dev-webhook-local");
+  return env.PAYMENT_WEBHOOK_SECRET ?? (isProductionEnv() ? "" : "dev-webhook-local");
 }
 
 export function workerSecret(): string {
-  return env.WORKER_SECRET ?? (env.APP_ENV === "production" ? "" : "dev-worker-local");
+  return env.WORKER_SECRET ?? (isProductionEnv() ? "" : "dev-worker-local");
 }
 
 export function authSecret(): string {
-  return env.AUTH_SECRET ?? (env.APP_ENV === "production" ? "" : "dev-auth-local");
+  return env.AUTH_SECRET ?? (isProductionEnv() ? "" : "dev-auth-local");
 }
 
 function assertProductionSecrets() {
-  if (env.APP_ENV === "production") {
-    const missing: string[] = [];
-    if (!env.AUTH_SECRET) missing.push("AUTH_SECRET");
-    if (!env.PAYMENT_WEBHOOK_SECRET) missing.push("PAYMENT_WEBHOOK_SECRET");
-    if (!env.WORKER_SECRET) missing.push("WORKER_SECRET");
-    if (!env.DATABASE_URL) missing.push("DATABASE_URL");
-    if (missing.length > 0) {
-      throw new Error(`Missing required production secrets: ${missing.join(", ")}. Configuration refusée.`);
-    }
-    if (env.PAYMENT_MODE === "mock" || env.SMS_MODE === "mock" || env.WHATSAPP_MODE === "mock" || env.PUSH_MODE === "mock") {
-      throw new Error("Mock providers are not allowed in production. Configure a real provider or disable the feature.");
-    }
+  if (!isProductionRuntime()) return;
+
+  const missing: string[] = [];
+  if (!env.AUTH_SECRET) missing.push("AUTH_SECRET");
+  if (!env.PAYMENT_WEBHOOK_SECRET) missing.push("PAYMENT_WEBHOOK_SECRET");
+  if (!env.WORKER_SECRET) missing.push("WORKER_SECRET");
+  if (!env.DATABASE_URL) missing.push("DATABASE_URL");
+  if (missing.length > 0) {
+    throw new Error(`Missing required production secrets: ${missing.join(", ")}. Configuration refusée.`);
+  }
+  const mockProviders = [
+    env.PAYMENT_MODE === "mock" ? "PAYMENT_MODE" : null,
+    env.SMS_MODE === "mock" ? "SMS_MODE" : null,
+    env.WHATSAPP_MODE === "mock" ? "WHATSAPP_MODE" : null,
+    env.PUSH_MODE === "mock" ? "PUSH_MODE" : null,
+  ].filter(Boolean);
+  if (mockProviders.length > 0) {
+    throw new Error(`Mock providers are not allowed in production: ${mockProviders.join(", ")}.`);
   }
 }
 
 assertProductionSecrets();
 
-export function isProductionEnv() {
-  return env.APP_ENV === "production" || env.NODE_ENV === "production";
-}
-
 export function assertMockAllowed(mode: "mock" | "live", name: string) {
-  if (mode === "mock" && env.APP_ENV === "production") {
+  if (mode === "mock" && isProductionRuntime()) {
     throw new Error(`${name} mock provider is not allowed in production`);
   }
 }
 
 export function assertSimulationAllowed() {
-  if (env.APP_ENV === "production") {
+  if (isProductionRuntime()) {
     throw new Error("Simulation endpoints are disabled in production");
   }
 }

@@ -5,6 +5,7 @@ import { canViewQueue } from "@/lib/authz";
 import { getRedis, hasRedis } from "@/lib/redis";
 import { queueChannel, decrementSseConnections, incrementSseConnections, type QueueEvent } from "@/lib/events";
 import { serviceDayStart } from "@/lib/format";
+import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 
 export async function GET(request: NextRequest) {
   const session = await getSession();
@@ -14,8 +15,8 @@ export async function GET(request: NextRequest) {
   if (!waterPointId) return new Response("waterPointId required", { status: 400 });
 
   const [managedCount, activeEntryCount] = await Promise.all([
-    session.role === "MANAGER" ? prisma.waterPointManager.count({ where: { userId: session.id, waterPointId } }) : 0,
-    session.role === "USER" ? prisma.queueEntry.count({ where: { userId: session.id, waterPointId, status: { in: ["WAITING", "NOTIFIED", "NOTIFYING", "APPROACHING", "PRESENT", "SERVING"] } } }) : 0,
+    session.role === "MANAGER" ? prisma.waterPointManager.count({ where: { userId: session.id, waterPointId, waterPoint: { deletedAt: null } } }) : 0,
+    session.role === "USER" ? prisma.queueEntry.count({ where: { userId: session.id, waterPointId, status: { in: ACTIVE_ENTRY_STATUSES } } }) : 0,
   ]);
   if (!canViewQueue(session, waterPointId, managedCount, activeEntryCount)) return new Response("Forbidden", { status: 403 });
 

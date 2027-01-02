@@ -16,7 +16,7 @@ export default async function SecurityPage() {
     <div className="space-y-7">
       <PageHeader title="Fiarovana ny kaonty" description="Ovaina ny tenimiafinao mba hitazomana ny kaontinao ho voaaro." />
       {session.mustChangePassword ? (
-        <Alert variant="warning" title="Tenenimiafina vonjimaika">
+        <Alert variant="warning" title="Tenimiafina vonjimaika">
           Tsy maintsy manova tenimiafina ianao vao afaka mampiasa tanteraka ny sehatra.
         </Alert>
       ) : null}

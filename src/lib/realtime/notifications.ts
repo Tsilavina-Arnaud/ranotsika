@@ -1,5 +1,6 @@
-import type { Notification } from "@prisma/client";
+import { Prisma, type Notification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { log } from "@/lib/logger";
 import { publishRealtimeEvent } from "./publish";
 import { userRoom } from "./rooms";
 
@@ -21,24 +22,18 @@ export async function getUnreadNotificationCount(userId: string) {
 }
 
 export async function getUnreadMessageCount(userId: string) {
-  const participations = await prisma.conversationParticipant.findMany({
-    where: { userId, conversation: { isActive: true } },
-    select: { conversationId: true, lastReadAt: true },
-  });
-  if (participations.length === 0) return 0;
-  const counts = await Promise.all(
-    participations.map((p) =>
-      prisma.message.count({
-        where: {
-          conversationId: p.conversationId,
-          senderId: { not: userId },
-          deletedAt: null,
-          ...(p.lastReadAt ? { createdAt: { gt: p.lastReadAt } } : {}),
-        },
-      }),
-    ),
-  );
-  return counts.reduce((sum, count) => sum + count, 0);
+  const rows = await prisma.$queryRaw<Array<{ count: number }>>(Prisma.sql`
+    SELECT COUNT(*)::int AS count
+    FROM "Message" m
+    INNER JOIN "ConversationParticipant" p
+      ON p."conversationId" = m."conversationId" AND p."userId" = ${userId}
+    INNER JOIN "Conversation" c
+      ON c."id" = p."conversationId" AND c."isActive" = true
+    WHERE m."senderId" <> ${userId}
+      AND m."deletedAt" IS NULL
+      AND (p."lastReadAt" IS NULL OR m."createdAt" > p."lastReadAt")
+  `);
+  return rows[0]?.count ?? 0;
 }
 
 export async function dispatchUnreadCounts(userId: string) {
@@ -73,4 +68,13 @@ export async function dispatchLatestNotifications(userId: string, since: Date) {
   }
   if (notifications.length === 0) await dispatchUnreadCounts(userId);
   return notifications.length;
+}
+
+export function scheduleLatestNotifications(userId: string, since: Date) {
+  void dispatchLatestNotifications(userId, since).catch((error) => {
+    log("warn", "notification_dispatch_failed", {
+      userId,
+      message: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+    });
+  });
 }

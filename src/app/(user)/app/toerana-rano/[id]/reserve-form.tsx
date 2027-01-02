@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 
 const initialState: ReservationState = {};
 
-export function ReserveForm({ waterPointId, max }: { waterPointId: string; max: number }) {
+export function ReserveForm({ waterPointId, max, tomorrow = false }: { waterPointId: string; max: number; tomorrow?: boolean }) {
   const [state, action, pending] = useActionState(reserveTicketAction, initialState);
   return (
     <form action={action} className="mt-5 space-y-4">
@@ -23,9 +23,10 @@ export function ReserveForm({ waterPointId, max }: { waterPointId: string; max: 
         <Input name="containersCount" type="number" min={1} max={max} defaultValue={1} required />
       </Field>
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Mandefa..." : "Hamandrika laharana"}
+        {pending ? "Mandefa..." : tomorrow ? "Hamandrika laharana rahampitso" : "Hamandrika laharana"}
       </Button>
       <p className="text-xs leading-5 text-muted">
+        {tomorrow ? "Aorian’ny ora fetran’ny famandrihana dia ho an’ny filaharana rahampitso ny laharanao. " : ""}
         Laharana iray mavitrika isaky ny fotoana. Ny famandrihanao dia miditra amin’ny filaharana tokana, mitovy amin’ny olona tonga mivantana.
       </p>
     </form>

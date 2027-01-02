@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { CreditCard, UserRound } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { subscriptionValidity } from "@/lib/subscriptions";
+import { ensureActiveSubscription, subscriptionValidity } from "@/lib/subscriptions";
 import { getPaymentNumbers } from "@/lib/config";
 import { displayTicketNumber, formatAriary, formatDateMG } from "@/lib/format";
 import { PageHeader, SectionHeading } from "@/components/shared/page";
@@ -33,7 +33,8 @@ export default async function AccountPage({
   const paymentPage = parsePage(sp.paymentPage);
   const subscriptionPage = parsePage(sp.subscriptionPage);
   const where = { userId: session.id };
-  const [subscriptions, payments, tickets, plans, waterPoints, subscriptionTotal, paymentTotal, ticketTotal] = await Promise.all([
+  await ensureActiveSubscription(session.id);
+  const [subscriptions, payments, tickets, plans, waterPoints, subscriptionTotal, paymentTotal, ticketTotal] = await prisma.$transaction([
     prisma.subscription.findMany({
       where,
       include: { plan: true },

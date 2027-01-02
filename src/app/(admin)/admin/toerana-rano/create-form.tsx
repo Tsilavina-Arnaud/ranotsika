@@ -18,7 +18,7 @@ export function CreateWaterPointForm() {
       {state.error ? <Alert variant="danger">{state.error}</Alert> : null}
       {state.success ? <Alert variant="success">{state.success}</Alert> : null}
       {state.temporaryPassword ? (
-        <Alert variant="warning" title="Tenimiafina tempory">
+        <Alert variant="warning" title="Tenimiafina vonjimaika">
           Aiza io tenimiafina io onektainy ihany: <strong className="font-mono">{state.temporaryPassword}</strong>
           <br />
           Tsy azo averina indray. Maintsy ovaina azy alohan’ny hidirana amin’ny faritra hafa.

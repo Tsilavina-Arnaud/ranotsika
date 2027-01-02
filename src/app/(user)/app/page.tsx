@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { Bell, CalendarDays, Droplets, MapPin, Plus, TicketCheck } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { activeSubscriptionWhere } from "@/lib/subscriptions";
+import { ensureActiveSubscription } from "@/lib/subscriptions";
 import { displayTicketNumber, serviceDayStart } from "@/lib/format";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 import { PageHeader, SectionHeading, StatCard } from "@/components/shared/page";
@@ -22,12 +22,8 @@ export default async function UserDashboardPage() {
   if (session.mustChangePassword) redirect("/ovaina-tenimiafina");
 
   const queueDate = await serviceDayStart();
-  const [subscription, activeEntry, waterPoints, unreadCount] = await Promise.all([
-    prisma.subscription.findFirst({
-      where: activeSubscriptionWhere(session.id),
-      include: { plan: true },
-      orderBy: { createdAt: "desc" },
-    }),
+  const subscription = await ensureActiveSubscription(session.id);
+  const [activeEntry, waterPoints, unreadCount] = await Promise.all([
     prisma.queueEntry.findFirst({
       where: { userId: session.id, status: { in: ACTIVE_ENTRY_STATUSES } },
       include: { waterPoint: true, queue: true },
@@ -54,15 +50,20 @@ export default async function UserDashboardPage() {
     : [];
   const position = activeEntry ? entries.findIndex((entry) => entry.id === activeEntry.id) + 1 : 0;
 
-  const queueCounts = await Promise.all(
-    waterPoints.map(async (point) => {
-      const queue = await prisma.queue.findUnique({
-        where: { waterPointId_queueDate: { waterPointId: point.id, queueDate } },
-      });
-      if (!queue) return 0;
-      return prisma.queueEntry.count({ where: { queueId: queue.id, status: { in: ACTIVE_ENTRY_STATUSES } } });
-    }),
-  );
+  const queues = await prisma.queue.findMany({
+    where: { waterPointId: { in: waterPoints.map((p) => p.id) }, queueDate },
+    select: { id: true, waterPointId: true },
+  });
+  const grouped = queues.length
+    ? await prisma.queueEntry.groupBy({
+        by: ["queueId"],
+        where: { queueId: { in: queues.map((q) => q.id) }, status: { in: ACTIVE_ENTRY_STATUSES } },
+        _count: { _all: true },
+      })
+    : [];
+  const countByQueueId = new Map(grouped.map((g) => [g.queueId, g._count._all]));
+  const countByWaterPointId = new Map(queues.map((q) => [q.waterPointId, countByQueueId.get(q.id) ?? 0]));
+  const queueCounts = waterPoints.map((point) => countByWaterPointId.get(point.id) ?? 0);
 
   return (
     <div className="space-y-8">

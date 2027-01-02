@@ -15,13 +15,13 @@ function safeNext(path?: string) {
 
 type Errors = { phone?: string; password?: string };
 
-export function LoginForm({ nextPath }: { nextPath?: string }) {
+export function LoginForm({ nextPath, initialPhone }: { nextPath?: string; initialPhone?: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone ?? "");
   const [password, setPassword] = useState("");
 
   function validate() {
@@ -36,6 +36,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setError(null);
     if (!validate()) return;
     setLoading(true);

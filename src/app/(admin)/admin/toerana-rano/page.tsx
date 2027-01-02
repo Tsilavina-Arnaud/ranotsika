@@ -114,7 +114,7 @@ export default async function AdminWaterPointsPage({ searchParams }: { searchPar
         : sort === "region" ? { region: direction }
           : { createdAt: direction };
 
-  const [points, total, activeCount, allRegions, allDistricts, managers, today, totalAll] = await Promise.all([
+  const [points, total, activeCount, allRegions, allDistricts, managers, today, totalAll, assignablePoints] = await Promise.all([
     prisma.waterPoint.findMany({
       where,
       orderBy,
@@ -129,6 +129,7 @@ export default async function AdminWaterPointsPage({ searchParams }: { searchPar
     prisma.user.findMany({ where: { role: "MANAGER", deletedAt: null }, select: { id: true, fullName: true, phone: true }, orderBy: { fullName: "asc" } }),
     serviceDayStart(),
     prisma.waterPoint.count({ where: { deletedAt: null } }),
+    prisma.waterPoint.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   const queues = await prisma.queue.findMany({
@@ -155,10 +156,10 @@ export default async function AdminWaterPointsPage({ searchParams }: { searchPar
               <CreateWaterPointForm />
             </CrudCreateButton>
             <CrudModal label="Tendry tompon'andraikitra" ariaLabel="Tendry tompon'andraikitra" icon={<Droplets className="h-4 w-4" />} variant="outline" size="md" title="Fanendry tompon'andraikitra" description="Ampifandraiso amin'ny toerana efa misy ny tompon'andraikitra iray.">
-              {points.length === 0 ? (
+              {assignablePoints.length === 0 ? (
                 <EmptyState title="Tsy mbola misy toerana" description="Hamorona toerana rano aloha." />
               ) : (
-                <AssignManagerForm waterPoints={points.map((point) => ({ id: point.id, name: point.name }))} />
+                <AssignManagerForm waterPoints={assignablePoints} />
               )}
             </CrudModal>
           </>

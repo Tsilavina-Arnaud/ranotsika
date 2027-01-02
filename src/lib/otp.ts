@@ -1,8 +1,8 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { NotificationType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { env } from "@/lib/env";
-import { dispatchLatestNotifications } from "./realtime/notifications";
+import { env, isProductionEnv } from "@/lib/env";
+import { scheduleLatestNotifications } from "./realtime/notifications";
 
 export type OtpPurpose = "VERIFY_ACCOUNT" | "RESET_PASSWORD";
 
@@ -21,7 +21,7 @@ function notificationFor(purpose: OtpPurpose): { type: NotificationType; titleMg
   return { type: "REGISTRATION", titleMg: "Kaody fanamarinana kaonty", messageMg: "Ny kaody dia voatahiry ao amin'ny hetsika. Adio azo jerena eto ny /app/fampandrenesana." };
 }
 
-type OtpToken = { id: string; salt: string; tokenHash: string; attemptCount: number; maxAttempts: number; lastSentAt: Date };
+type OtpToken = { id: string; salt: string; tokenHash: string; attemptCount: number; maxAttempts: number; lastSentAt: Date; expiresAt: Date };
 
 async function getLatest(userId: string, purpose: OtpPurpose): Promise<OtpToken | null> {
   if (purpose === "RESET_PASSWORD") {
@@ -74,15 +74,15 @@ export async function issueOtp(userId: string, phone: string, purpose: OtpPurpos
       },
     });
   });
-  await dispatchLatestNotifications(userId, startedAt);
+  scheduleLatestNotifications(userId, startedAt);
 
-  const exposeDevCode = env.APP_ENV !== "production" && env.OTP_DEV_EXPOSE === true;
+  const exposeDevCode = !isProductionEnv() && env.OTP_DEV_EXPOSE === true;
   return { ok: true as const, code: exposeDevCode ? code : null, expiresAt, phone };
 }
 
 export async function consumeOtp(userId: string, code: string, purpose: OtpPurpose) {
   const token = await getLatest(userId, purpose);
-  if (!token) return { ok: false as const, reason: "INVALID" as const };
+  if (!token || token.expiresAt <= new Date()) return { ok: false as const, reason: "INVALID" as const };
   if (token.attemptCount >= token.maxAttempts) {
     await markConsumed(purpose, token.id);
     return { ok: false as const, reason: "MAX_ATTEMPTS" as const };

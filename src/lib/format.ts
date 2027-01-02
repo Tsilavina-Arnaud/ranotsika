@@ -1,19 +1,11 @@
 import { io } from "next/cache";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
+import { RUNTIME_TIMEZONE } from "./timezone";
 
-export const APP_TIMEZONE = "Africa/Antananarivo";
+export { APP_TIMEZONE, RUNTIME_TIMEZONE } from "./timezone";
 
 const MONTHS_MG = ["Jano", "Feb", "Mar", "Apr", "Mey", "Jona", "Jola", "Aog", "Sep", "Okt", "Nov", "Des"] as const;
-
-const RUNTIME_TIMEZONE = (() => {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: APP_TIMEZONE });
-    return APP_TIMEZONE;
-  } catch {
-    return "Indian/Antananarivo";
-  }
-})();
 
 export function formatAriary(n: number | null | undefined) {
   return `${(n ?? 0).toLocaleString("fr-MG").replace(/\u202f|\u00a0/g, " ")} Ar`;

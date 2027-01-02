@@ -10,6 +10,7 @@ const nav: DashboardNavItem[] = [
   { href: "/mpitantana/filaharana", label: "Filaharana anio", icon: "queue" },
   { href: "/mpitantana/hafatra", label: "Hafatra", icon: "mail" },
   { href: "/mpitantana/fampandrenesana", label: "Fampandrenesana", icon: "bell" },
+  { href: "/mpitantana/kaonty/fandoavana", label: "Fandoavana", icon: "payment" },
   { href: "/mpitantana/kaonty/fiarovana", label: "Fiarovana", icon: "shield" },
 ];
 

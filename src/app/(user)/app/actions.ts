@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { Prisma, QueueEntrySource, QueueEntryStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getOrCreateTodayQueue, ACTIVE_ENTRY_STATUSES, ticketCodeFor, refundEntryQuota } from "@/lib/queue";
+import { getOrCreateQueueForDate, ACTIVE_ENTRY_STATUSES, ticketCodeFor, refundEntryQuota } from "@/lib/queue";
+import { getBookingDay } from "@/lib/booking-day";
 import { publishQueueEvent } from "@/lib/events";
 import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
-import { activeSubscriptionWhere } from "@/lib/subscriptions";
+import { activeSubscriptionWhere, ensureActiveSubscription } from "@/lib/subscriptions";
 
 export type ReservationState = { error?: string; success?: string; ticketCode?: string };
 
@@ -41,13 +42,11 @@ export async function reserveTicketAction(_: ReservationState, formData: FormDat
   if (containersCount > wp.maxContainersPerPerson) return { error: `Mihoatra ny fetra (${wp.maxContainersPerPerson} siny).` };
 
   const startedAt = new Date();
+  const bookingDay = await getBookingDay(startedAt);
+  const dayWord = bookingDay.isTomorrow ? "rahampitso" : "anio";
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const sub = await tx.subscription.findFirst({
-        where: activeSubscriptionWhere(session.id),
-        include: { plan: true },
-        orderBy: { createdAt: "desc" },
-      });
+      const sub = await ensureActiveSubscription(session.id, tx);
       if (!sub) throw new Error("NO_SUB");
       if (sub.remainingReservations !== null && sub.remainingReservations <= 0) throw new Error("NO_QUOTA");
 
@@ -56,7 +55,7 @@ export async function reserveTicketAction(_: ReservationState, formData: FormDat
       });
       if (existingActive) throw new Error("HAS_ACTIVE");
 
-      const queue = await getOrCreateTodayQueue(tx, waterPointId);
+      const queue = await getOrCreateQueueForDate(tx, waterPointId, bookingDay.queueDate);
       if (!queue.isOpen) throw new Error("CLOSED");
 
       const fresh = await tx.queue.update({
@@ -67,7 +66,7 @@ export async function reserveTicketAction(_: ReservationState, formData: FormDat
       const ticketNumber = fresh.nextTicketNo - 1;
       const ticketCode = await ticketCodeFor(fresh.queueDate, ticketNumber);
 
-      await tx.queueEntry.create({
+      const entry = await tx.queueEntry.create({
         data: {
           queueId: queue.id,
           waterPointId,
@@ -93,23 +92,45 @@ export async function reserveTicketAction(_: ReservationState, formData: FormDat
           userId: session.id,
           type: "RESERVATION_CONFIRMED",
           titleMg: "Voaray ny famandrihanao",
-          messageMg: `Laharana ${ticketCode} ao amin’ny ${wp.name}.`,
+          messageMg: `Laharana ${ticketCode} ao amin’ny ${wp.name} (${dayWord}).`,
           metadata: { waterPointId, ticketCode },
         },
       });
-      return { ticketCode };
-    });
 
-    await dispatchLatestNotifications(session.id, startedAt);
+      let managerIds = await tx.waterPointManager.findMany({
+        where: { waterPointId, user: { status: "ACTIVE", deletedAt: null } },
+        select: { userId: true },
+      }).then((rows) => rows.map((row) => row.userId));
+      if (managerIds.length === 0) {
+        managerIds = await tx.user.findMany({
+          where: { role: "SUPER_ADMIN", status: "ACTIVE", deletedAt: null },
+          select: { id: true },
+        }).then((rows) => rows.map((row) => row.id));
+      }
+      if (managerIds.length > 0) {
+        await tx.notification.createMany({
+          data: managerIds.map((userId) => ({
+            userId,
+            type: "RESERVATION_CONFIRMED" as const,
+            titleMg: "Famandrihana vaovao",
+            messageMg: `${session.fullName} (${session.phone}): laharana ${ticketCode}, ${containersCount} siny ao amin’ny ${wp.name} (${dayWord}).`,
+            metadata: { waterPointId, ticketCode, containersCount, entryId: entry.id, userId: session.id },
+          })),
+        });
+      }
+      return { ticketCode, managerIds };
+    }, { timeout: 15000 });
+
+    await Promise.all([...new Set([session.id, ...result.managerIds])].map((userId) => dispatchLatestNotifications(userId, startedAt)));
     await publishQueueEvent({ type: "QUEUE_UPDATED", waterPointId, payload: { ticketCode: result.ticketCode } });
     revalidateUser(waterPointId);
-    return { success: "Voaray! Asehoy eo amin’ny toerana fakana rano ny laharanao.", ticketCode: result.ticketCode };
+    return { success: `Voaray! Asehoy eo amin’ny toerana fakana rano ny laharanao (${dayWord}).`, ticketCode: result.ticketCode };
   } catch (error: unknown) {
     const map: Record<string, string> = {
       NO_SUB: "Tsy manana famandrihana mavitrika ianao. Misafidiana drafitra.",
       NO_QUOTA: "Efa lany ny isa famandrihanao. Mifidiana drafitra vaovao.",
       HAS_ACTIVE: "Efa manana laharana mavitrika ianao. Tokana ihany isaky ny fotoana.",
-      CLOSED: "Mikatona ny filaharana amin’ity toerana ity anio.",
+      CLOSED: `Mikatona ny filaharana amin’ity toerana ity ${dayWord}.`,
     };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { error: "Efa manana laharana mavitrika ianao. Tokana ihany isaky ny fotoana." };

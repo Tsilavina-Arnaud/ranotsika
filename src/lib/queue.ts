@@ -11,13 +11,16 @@ export async function ticketCodeFor(dayStart: Date, n: number) {
   return `${day.replace(/-/g, "")}-${String(n).padStart(3, "0")}`;
 }
 
-export async function getOrCreateTodayQueue(tx: TxClient, waterPointId: string) {
-  const queueDate = await serviceDayStart();
+export async function getOrCreateQueueForDate(tx: TxClient, waterPointId: string, queueDate: Date) {
   return tx.queue.upsert({
     where: { waterPointId_queueDate: { waterPointId, queueDate } },
     create: { waterPointId, queueDate, isOpen: true, nextTicketNo: 1 },
     update: {},
   });
+}
+
+export async function getOrCreateTodayQueue(tx: TxClient, waterPointId: string) {
+  return getOrCreateQueueForDate(tx, waterPointId, await serviceDayStart());
 }
 
 export const ACTIVE_ENTRY_STATUSES: QueueEntryStatus[] = [

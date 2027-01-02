@@ -5,7 +5,6 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizeMgPhone } from "@/lib/validation";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
-import { getClientIp } from "@/lib/security";
 import { initiatePayment } from "@/lib/payments/service";
 
 const schema = z.object({
@@ -18,7 +17,7 @@ export async function POST(request: NextRequest) {
   const session = await getSession();
   if (!session || session.role !== "USER") return NextResponse.json({ error: "Tsy nahazo alalana." }, { status: 401 });
 
-  const rate = await enforceRateLimit(`payment:${session.id}:${getClientIp(request)}`, RATE_LIMITS.payment);
+  const rate = await enforceRateLimit(`payment:${session.id}`, RATE_LIMITS.payment);
   if (!rate.ok) return NextResponse.json({ error: "Maro loatra ny fangatahana." }, { status: 429 });
 
   const body = schema.safeParse(await request.json().catch(() => null));

@@ -7,12 +7,13 @@ import { buttonStyles } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin";
-import { getPaymentNumbers } from "@/lib/config";
+import { getBookingCutoffHour, getPaymentNumbers } from "@/lib/config";
 import { formatDateMG } from "@/lib/format";
 import { parsePage, parsePageSize } from "@/lib/admin-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { PaymentNumbersForm } from "./payment-numbers-form";
+import { BookingCutoffForm } from "./booking-cutoff-form";
 import { ResetManagerPasswordForm } from "./reset-manager-password-form";
 
 const PAGE_SIZES = [10, 25, 50] as const;
@@ -28,7 +29,7 @@ export default async function AdminAccountPage({ searchParams }: { searchParams:
     deletedAt: null,
     ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q } }] } : {}),
   };
-  const [managers, numbers, managerCount] = await Promise.all([
+  const [managers, numbers, cutoffHour, managerCount] = await Promise.all([
     prisma.user.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -37,6 +38,7 @@ export default async function AdminAccountPage({ searchParams }: { searchParams:
       include: { managedWaterPoints: { include: { waterPoint: true } } },
     }),
     getPaymentNumbers(),
+    getBookingCutoffHour(),
     prisma.user.count({ where }),
   ]);
   const totalPages = Math.max(1, Math.ceil(managerCount / perPage));
@@ -66,6 +68,10 @@ export default async function AdminAccountPage({ searchParams }: { searchParams:
         <section className="card-surface p-5 sm:p-6">
           <SectionHeading title="Laharan'ny fandoavana" description="Ireo no aseho amin'ny mpampiasa rehefa misafidy famandrihana." />
           <PaymentNumbersForm numbers={numbers} />
+        </section>
+        <section className="card-surface p-5 sm:p-6">
+          <SectionHeading title="Ora fetran’ny famandrihana" description="Mamaritra ny fotoana hifindran’ny famandrihana amin’ny filaharana rahampitso." />
+          <BookingCutoffForm hour={cutoffHour} />
         </section>
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MessageCircle, Search, Users } from "lucide-react";
+import { LoadingSpinner } from "@/components/ui/feedback";
 import type { RecipientPayload } from "@/lib/realtime/rooms";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -122,7 +123,7 @@ export function RecipientDirectory({ onConversationCreated }: { onConversationCr
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {loading && recipients.length === 0 ? (
-          <p className="p-5 text-center text-sm text-muted">Entina…</p>
+          <LoadingSpinner className="p-5" />
         ) : recipients.length === 0 ? (
           <div className="p-6 text-center">
             <Users className="mx-auto h-8 w-8 text-muted" aria-hidden />

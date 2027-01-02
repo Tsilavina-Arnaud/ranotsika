@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, CheckCheck, Loader2, MessageSquare, Search, Send, UserPlus, Users } from "lucide-react";
 import { formatDateTimeMG, formatTimeMG } from "@/lib/format";
 import type { ConversationSummary, MessagePayload } from "@/lib/realtime/rooms";
+import { LoadingSpinner } from "@/components/ui/feedback";
 import { Modal, ModalContent, ModalTitle } from "@/components/ui/overlays";
 import { RecipientDirectory } from "./recipient-directory";
 import { useRealtime } from "./realtime-provider";
@@ -285,7 +286,7 @@ export function Messenger({
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loadingList && conversations.length === 0 ? (
-              <p className="p-5 text-center text-sm text-muted">Entina…</p>
+              <LoadingSpinner className="p-5" />
             ) : conversations.length === 0 ? (
               <div className="p-6 text-center">
                 <MessageSquare className="mx-auto h-8 w-8 text-muted" aria-hidden />
@@ -343,7 +344,7 @@ export function Messenger({
 
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background/50 px-4 py-4">
                 {loadingMessages ? (
-                  <p className="py-10 text-center text-sm text-muted">Entina ny hafatra…</p>
+                  <LoadingSpinner className="py-10" label="Entina ny hafatra…" />
                 ) : messages.length === 0 ? (
                   <p className="py-10 text-center text-sm text-muted">Tsy mbola misy hafatra amin’ity resaka ity.</p>
                 ) : (
@@ -351,7 +352,7 @@ export function Messenger({
                     {nextCursor ? (
                       <div className="text-center">
                         <button type="button" onClick={() => loadMessages(selected.id, nextCursor)} disabled={loadingOlder} className="text-xs font-semibold text-primary hover:underline disabled:opacity-60">
-                          {loadingOlder ? "Entina…" : "Asehoy ny hafatra taloha"}
+                          {loadingOlder ? <LoadingSpinner label="Entina ny hafatra taloha…" /> : "Asehoy ny hafatra taloha"}
                         </button>
                       </div>
                     ) : null}

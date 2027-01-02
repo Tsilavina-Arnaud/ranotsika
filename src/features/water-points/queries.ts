@@ -1,5 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { serviceDayStart } from "@/lib/format";
+import { getBookingDay } from "@/lib/booking-day";
+import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
 import { waterPointSlug } from "@/lib/slug";
 
 export { slugify, waterPointSlug } from "@/lib/slug";
@@ -32,7 +34,7 @@ export type PublicWaterPoint = {
   kind: "PUMP" | "WATER_POINT";
 };
 
-async function withQueueInfo(point: {
+type WaterPointRow = {
   id: string;
   name: string;
   slug?: string | null;
@@ -50,8 +52,10 @@ async function withQueueInfo(point: {
   openingDays: string | null;
   maxContainersPerPerson: number;
   status: string;
-}) {
-  const queueDate = await serviceDayStart();
+};
+
+async function withQueueInfo(point: WaterPointRow) {
+  const { queueDate } = await getBookingDay();
   const queue = await prisma.queue.findUnique({ where: { waterPointId_queueDate: { waterPointId: point.id, queueDate } } });
   const waiting = queue
     ? await prisma.queueEntry.count({
@@ -89,6 +93,82 @@ export async function getPublicWaterPoints(filters?: { search?: string; region?:
     take: 50,
   });
   return Promise.all(points.map(withQueueInfo));
+}
+
+export type PublicWaterPointsPage = {
+  points: PublicWaterPoint[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export async function getPagedPublicWaterPoints(filters?: {
+  search?: string;
+  kind?: "WATER_POINT" | "PUMP";
+  page?: number;
+  pageSize?: number;
+}): Promise<PublicWaterPointsPage> {
+  const search = filters?.search?.trim().slice(0, 100) || undefined;
+  const pageSize = Math.min(24, Math.max(1, filters?.pageSize ?? 6));
+  const page = Math.max(1, filters?.page ?? 1);
+  const where: Prisma.WaterPointWhereInput = {
+    deletedAt: null,
+    status: "ACTIVE",
+    ...(filters?.kind ? { kind: filters.kind } : {}),
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { description: { contains: search, mode: "insensitive" } },
+            { address: { contains: search, mode: "insensitive" } },
+            { fokontany: { contains: search, mode: "insensitive" } },
+            { commune: { contains: search, mode: "insensitive" } },
+            { district: { contains: search, mode: "insensitive" } },
+            { region: { contains: search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const { queueDate } = await getBookingDay();
+  return prisma.$transaction(async (tx) => {
+    const total = await tx.waterPoint.count({ where });
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, totalPages);
+    const rows = await tx.waterPoint.findMany({
+      where,
+      orderBy: { name: "asc" },
+      skip: (currentPage - 1) * pageSize,
+      take: pageSize,
+    });
+    const queues = rows.length
+      ? await tx.queue.findMany({
+          where: { queueDate, waterPointId: { in: rows.map((row) => row.id) } },
+          select: { id: true, waterPointId: true, isOpen: true },
+        })
+      : [];
+    const waitingByQueue = queues.length
+      ? await tx.queueEntry.groupBy({
+          by: ["queueId"],
+          where: { queueId: { in: queues.map((queue) => queue.id) }, status: { in: ACTIVE_ENTRY_STATUSES } },
+          _count: { _all: true },
+        })
+      : [];
+    const waitingCount = new Map(waitingByQueue.map((row) => [row.queueId, row._count._all]));
+    const queueByPoint = new Map(queues.map((queue) => [queue.waterPointId, queue]));
+    const points: PublicWaterPoint[] = rows.map((point) => {
+      const queue = queueByPoint.get(point.id);
+      return {
+        ...point,
+        slug: waterPointSlug(point),
+        waiting: queue ? (waitingCount.get(queue.id) ?? 0) : 0,
+        queueOpen: queue?.isOpen ?? true,
+        kind: detectKind(point.kind, point.name, point.description),
+      } satisfies PublicWaterPoint;
+    });
+    return { points, total, page: currentPage, pageSize, totalPages };
+  });
 }
 
 export async function getPublicWaterPointBySlug(slug: string) {

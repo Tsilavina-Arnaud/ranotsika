@@ -1,19 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
-import { env } from "@/lib/env";
+import { authSecret } from "@/lib/env";
 
-const secret = new TextEncoder().encode(env.AUTH_SECRET);
-const cookieName = env.AUTH_COOKIE_NAME;
+const secret = new TextEncoder().encode(authSecret());
+const cookieName = process.env.AUTH_COOKIE_NAME || "ranotsika_session";
 
 const protectedPagePrefixes = ["/app", "/mpitantana", "/admin"];
-
-const authPages = [
-  "/miditra",
-  "/misoratra-anarana",
-  "/manamarina-kaonty",
-  "/ovaina-tenimiafina",
-  "/hadino-tenimiafina",
-];
 
 const publicApiPrefixes = [
   "/api/auth/login",
@@ -44,15 +36,13 @@ function prefixMatch(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-function dashboardByRole(role: string) {
-  if (role === "SUPER_ADMIN") return "/admin";
-  if (role === "MANAGER") return "/mpitantana";
-  return "/app";
-}
-
-async function readToken(token: string) {
-  const { payload } = await jwtVerify(token, secret);
-  return payload as { sub?: string; role?: string; exp?: number };
+async function hasValidJwt(token: string) {
+  try {
+    await jwtVerify(token, secret);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function proxy(request: NextRequest) {
@@ -61,36 +51,26 @@ export async function proxy(request: NextRequest) {
   if (isStaticAsset(pathname)) return NextResponse.next();
 
   const token = request.cookies.get(cookieName)?.value;
-  let session: { sub?: string; role?: string; exp?: number } | null = null;
-  if (token) {
-    try {
-      session = await readToken(token);
-    } catch {
-      session = null;
-    }
-  }
-  const isAuthenticated = !!session;
+  const hasToken = Boolean(token && (await hasValidJwt(token)));
 
   if (pathname.startsWith("/api/")) {
     if (isPublicApi(pathname)) return NextResponse.next();
-    if (!isAuthenticated) {
+    if (!hasToken) {
       return NextResponse.json({ error: "Tsy nahazo alalana." }, { status: 401 });
     }
     return NextResponse.next();
   }
 
   const isProtectedPage = protectedPagePrefixes.some((prefix) => prefixMatch(pathname, prefix));
-  if (isProtectedPage && !isAuthenticated) {
+  if (isProtectedPage && !hasToken) {
     const loginUrl = new URL("/miditra", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  const isAuthPage = authPages.some((prefix) => prefixMatch(pathname, prefix));
-  if (isAuthPage && isAuthenticated && session?.role) {
-    return NextResponse.redirect(new URL(dashboardByRole(session.role), request.url));
-  }
-
+  // Auth pages are intentionally never redirected from the proxy: a valid JWT alone
+  // does not prove that the PostgreSQL session is still active. The auth pages perform
+  // the definitive session check and redirect cleanly without redirect loops.
   return NextResponse.next();
 }
 

@@ -25,8 +25,8 @@ export async function reviewManagerPaymentAction(_: ManagerPaymentState, formDat
   });
   if (!payment?.waterPointId) return { error: "Tsy hita ny fandoavana." };
 
-  const link = await prisma.waterPointManager.findUnique({
-    where: { userId_waterPointId: { userId: session.id, waterPointId: payment.waterPointId } },
+  const link = await prisma.waterPointManager.findFirst({
+    where: { userId: session.id, waterPointId: payment.waterPointId, waterPoint: { deletedAt: null } },
   });
   if (!link) return { error: "Tsy ianao no tompon'andraikitra amin'ity toerana ity." };
   if (payment.userId === session.id) return { error: "Tsy azo voamarina ny fandoavana amikoana ianao." };

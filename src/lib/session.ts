@@ -1,9 +1,9 @@
 import { jwtVerify } from "jose";
+import { cache } from "react";
 import { prisma } from "./prisma";
-import { env } from "./env";
+import { authSecret, env } from "./env";
 import type { UserRole } from "@prisma/client";
 
-const secret = new TextEncoder().encode(env.AUTH_SECRET);
 export const cookieName = env.AUTH_COOKIE_NAME;
 
 export type SessionUser = {
@@ -22,28 +22,34 @@ async function hashToken(token: string) {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function validateSessionToken(token: string): Promise<SessionUser | null> {
+export const validateSessionToken = cache(async (token: string): Promise<SessionUser | null> => {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(authSecret()));
     const sub = (payload as { sub?: string }).sub;
     if (!sub) return null;
     const tokenHash = await hashToken(token);
-    const session = await prisma.session.findUnique({ where: { tokenHash } });
-    if (!session || session.expiresAt <= new Date()) return null;
-    const user = await prisma.user.findUnique({
-      where: { id: sub },
+    const session = await prisma.session.findUnique({
+      where: { tokenHash },
       select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        role: true,
-        status: true,
-        mustChangePassword: true,
-        deletedAt: true,
-        fokontany: true,
-        neighborhood: true,
+        userId: true,
+        expiresAt: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            phone: true,
+            role: true,
+            status: true,
+            mustChangePassword: true,
+            deletedAt: true,
+            fokontany: true,
+            neighborhood: true,
+          },
+        },
       },
     });
+    if (!session || session.expiresAt <= new Date() || session.userId !== sub) return null;
+    const user = session.user;
     if (!user || user.deletedAt || user.status !== "ACTIVE") return null;
     return {
       id: user.id,
@@ -58,4 +64,4 @@ export async function validateSessionToken(token: string): Promise<SessionUser |
   } catch {
     return null;
   }
-}
+});

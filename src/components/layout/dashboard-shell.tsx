@@ -27,7 +27,7 @@ import { Logo } from "@/components/brand/logo";
 import { LogoutButton } from "@/components/logout-button";
 import { ChatShortcut } from "@/components/realtime/chat-shortcut";
 import { NotificationBell } from "@/components/realtime/notification-bell";
-import { RealtimeProvider } from "@/components/realtime/realtime-provider";
+import { RealtimeProvider, useRealtime } from "@/components/realtime/realtime-provider";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import type { RealtimeCounts } from "@/lib/realtime/rooms";
 import { cn } from "@/lib/utils";
@@ -59,6 +59,55 @@ export type DashboardNavItem = {
   icon: DashboardIcon;
 };
 
+function SidebarNav({
+  nav,
+  messagesHref,
+  isActive,
+  onNavigate,
+}: {
+  nav: DashboardNavItem[];
+  messagesHref: string;
+  isActive: (href: string) => boolean;
+  onNavigate?: () => void;
+}) {
+  const { counts } = useRealtime();
+
+  return (
+    <nav className="space-y-1" aria-label="Fizarana amin’ny sisiny">
+      {nav.map((item) => {
+        const active = isActive(item.href);
+        const Icon = dashboardIcons[item.icon];
+        const showMessageBadge = item.href === messagesHref && counts.unreadMessages > 0;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
+              active
+                ? "bg-secondary text-on-secondary shadow-[0_2px_8px_rgba(0,0,0,0.16)]"
+                : "text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-foreground",
+            )}
+          >
+            <Icon className={cn("h-4.5 w-4.5 shrink-0", active ? "text-on-secondary" : "text-secondary")} aria-hidden />
+            {item.label}
+            {showMessageBadge ? (
+              <span
+                aria-hidden="true"
+                className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-on-danger"
+              >
+                {counts.unreadMessages > 99 ? "99+" : counts.unreadMessages}
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function DashboardShell({
   nav,
   user,
@@ -82,29 +131,7 @@ export function DashboardShell({
     pathname === href || (href !== "/admin" && href !== "/mpitantana" && href !== "/app" && pathname.startsWith(`${href}/`));
 
   const links = (onNavigate?: () => void) => (
-    <nav className="space-y-1" aria-label="Fizarana amin’ny sisiny">
-      {nav.map((item) => {
-        const active = isActive(item.href);
-        const Icon = dashboardIcons[item.icon];
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
-              active
-                ? "bg-secondary text-on-secondary shadow-[0_2px_8px_rgba(0,0,0,0.16)]"
-                : "text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-foreground",
-            )}
-          >
-            <Icon className={cn("h-4.5 w-4.5 shrink-0", active ? "text-on-secondary" : "text-secondary")} aria-hidden />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <SidebarNav nav={nav} messagesHref={messagesHref} isActive={isActive} onNavigate={onNavigate} />
   );
 
   return (

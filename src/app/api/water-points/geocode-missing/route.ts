@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { backfillWaterPointCoordinates } from "@/features/water-points/geocode-backfill";
 import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const ip = getClientIp(request) ?? "shared";
   const limited = await rateLimit(`geocode-missing:${ip}`, 15, 60_000);
   if (!limited.ok) {
     return NextResponse.json({ updated: [], remaining: 0, rateLimited: true }, { status: 429 });

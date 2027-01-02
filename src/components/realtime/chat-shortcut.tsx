@@ -23,7 +23,7 @@ export function ChatShortcut({ href }: { href: string }) {
     >
       <MessageCircle className="h-5 w-5" aria-hidden />
       {counts.unreadMessages > 0 ? (
-        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-bold text-on-secondary shadow-[0_1px_4px_rgba(8,43,99,0.2)]">
+        <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-bold text-on-secondary shadow-[0_1px_4px_rgba(8,43,99,0.2)]">
           {counts.unreadMessages > 99 ? "99+" : counts.unreadMessages}
         </span>
       ) : null}

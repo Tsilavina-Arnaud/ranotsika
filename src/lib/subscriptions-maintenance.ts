@@ -1,11 +1,12 @@
 import { Prisma, QueueEntryStatus, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "./prisma";
+import { ensureActiveSubscription } from "./subscriptions";
 import { dispatchLatestNotifications } from "./realtime/notifications";
+import { serviceDayStart } from "./format";
 
 /** Idempotent daily close: expire non-terminal entries of past days and return their quota. */
 export async function closePastQueues(now: Date = new Date()) {
-  const todayStart = new Date(now);
-  todayStart.setUTCHours(0, 0, 0, 0);
+  const todayStart = await serviceDayStart(now);
 
   const pastQueues = await prisma.queue.findMany({
     where: { queueDate: { lt: todayStart } },
@@ -66,49 +67,36 @@ export async function closePastQueues(now: Date = new Date()) {
 
 /** Auto-renew free plans and expire paid subscriptions whose period ended. */
 export async function renewAndExpireSubscriptions(now: Date = new Date()) {
-  const freePlans = await prisma.subscriptionPlan.findMany({ where: { code: "FREE" } });
+  const freePlans = await prisma.subscriptionPlan.findMany({ where: { code: "FREE", isActive: true } });
   const freeIds = freePlans.map((p) => p.id);
 
-  // Renew free plans first so they are not marked expired.
-  let renewed = 0;
-  const activeFree = await prisma.subscription.findMany({
-    where: { status: SubscriptionStatus.ACTIVE, planId: { in: freeIds }, endsAt: { not: null } },
-    include: { plan: true },
+  const endedFree = await prisma.subscription.findMany({
+    where: { planId: { in: freeIds }, endsAt: { lte: now } },
+    select: { userId: true },
+    orderBy: { createdAt: "desc" },
   });
 
-  for (const subscription of activeFree) {
+  let renewed = 0;
+  const handled = new Set<string>();
+  for (const { userId } of endedFree) {
+    if (handled.has(userId)) continue;
+    handled.add(userId);
     const startedAt = new Date();
-    const plan = subscription.plan;
-    if (!plan || plan.durationDays == null) continue;
-    const startsAt = new Date(subscription.endsAt!);
-    const endsAt = new Date(startsAt.getTime() + plan.durationDays * 86_400_000);
-    if (endsAt > now) continue;
-    const created = await prisma.subscription.create({
-      data: {
-        userId: subscription.userId,
-        planId: plan.id,
-        status: SubscriptionStatus.ACTIVE,
-        startsAt: new Date(now),
-        endsAt,
-        remainingReservations: plan.monthlyQuota ?? 5,
-        notes: "Renouvellement automatique du plan gratuit",
-      },
-    });
-    await prisma.subscription.update({ where: { id: subscription.id }, data: { status: SubscriptionStatus.CANCELED } });
+    const created = await ensureActiveSubscription(userId);
+    if (!created || created.plan.code !== "FREE") continue;
     await prisma.notification.create({
       data: {
-        userId: subscription.userId,
+        userId,
         type: "SYSTEM",
         titleMg: "Famandrihana voaforona",
         messageMg: "Ny famandrihana maimaim-poana dia voaforona ho an'ny volana vaovao.",
         metadata: { subscriptionId: created.id, renewed: true },
       },
     });
-    await dispatchLatestNotifications(subscription.userId, startedAt);
+    await dispatchLatestNotifications(userId, startedAt);
     renewed += 1;
   }
 
-  // Expire paid subscriptions whose period ended (not free).
   const expired = await prisma.subscription.updateMany({
     where: {
       status: SubscriptionStatus.ACTIVE,

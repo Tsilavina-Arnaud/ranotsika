@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
+import { LoadingSpinner } from "@/components/ui/feedback";
 import { formatDateTimeMG } from "@/lib/format";
 import type { NotificationPayload } from "@/lib/realtime/rooms";
 import { useRealtime } from "./realtime-provider";
@@ -112,7 +113,7 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
           </div>
           <div className="max-h-80 overflow-y-auto">
             {loading && items.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-muted">Entina…</p>
+              <LoadingSpinner className="px-4 py-6" />
             ) : items.length === 0 ? (
               <p className="px-4 py-6 text-center text-sm text-muted">Tsy mbola misy fampandrenesana.</p>
             ) : (

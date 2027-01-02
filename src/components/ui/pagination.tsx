@@ -35,7 +35,7 @@ export function Pagination({
   return (
     <nav className="flex flex-col gap-3 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between" aria-label="Pagementana">
       <p className="text-sm text-muted">
-        <strong className="text-heading">{from}–{to}</strong> sur {total}
+        <strong className="text-heading">{from}–{to}</strong> amin’ny {total}
       </p>
       <div className="flex gap-2">
         {page > 1 ? (

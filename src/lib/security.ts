@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
+import { env } from "@/lib/env";
 
 export function signPayload(payload: string, secret: string) {
   return createHmac("sha256", secret).update(payload).digest("hex");
@@ -12,14 +14,18 @@ export function verifySignature(payload: string, signature: string, secret: stri
   return timingSafeEqual(a, b);
 }
 
-import { env } from "@/lib/env";
+function parseIp(value: string | null): string | null {
+  if (!value) return null;
+  const candidate = value.split(",")[0]?.trim();
+  return candidate && isIP(candidate) !== 0 ? candidate : null;
+}
 
-export function getClientIp(request: Request) {
-  if (env.TRUST_PROXY) {
-    const forwarded = request.headers.get("x-forwarded-for");
-    if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-    const real = request.headers.get("x-real-ip");
-    return real?.trim() || "unknown";
+export function getClientIp(request: Request): string | null {
+  if (request.headers.has("x-vercel-id")) {
+    return parseIp(request.headers.get("x-vercel-forwarded-for")) ?? parseIp(request.headers.get("x-real-ip"));
   }
-  return "unknown";
+  if (env.TRUST_PROXY) {
+    return parseIp(request.headers.get("x-forwarded-for")) ?? parseIp(request.headers.get("x-real-ip"));
+  }
+  return null;
 }

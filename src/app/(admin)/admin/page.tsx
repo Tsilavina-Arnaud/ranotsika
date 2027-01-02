@@ -19,7 +19,7 @@ export default async function AdminDashboardPage() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const today = await serviceDayStart();
 
-  const [userCount, managerCount, waterPointCount, activeSubs, pendingPayments, revenueMonth, todayEntries, completedToday, recentPayments, recentLogs] = await Promise.all([
+  const [userCount, managerCount, waterPointCount, activeSubs, pendingPayments, revenueMonth, todayEntries, completedToday, recentPayments, recentLogs] = await prisma.$transaction([
     prisma.user.count({ where: { role: "USER", deletedAt: null } }),
     prisma.user.count({ where: { role: "MANAGER", deletedAt: null } }),
     prisma.waterPoint.count({ where: { status: "ACTIVE", deletedAt: null } }),

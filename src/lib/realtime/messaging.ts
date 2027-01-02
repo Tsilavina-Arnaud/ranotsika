@@ -315,7 +315,13 @@ export async function createMessageInConversation(
   for (const notification of createdNotifications) {
     await dispatchNotification(notification);
   }
-  await dispatchUnreadCounts(session.id);
+  const notifiedUserIds = new Set(createdNotifications.map((notification) => notification.userId));
+  await Promise.all([
+    dispatchUnreadCounts(session.id),
+    ...recipients
+      .filter((recipient) => !notifiedUserIds.has(recipient.userId))
+      .map((recipient) => dispatchUnreadCounts(recipient.userId)),
+  ]);
   return payload;
 }
 

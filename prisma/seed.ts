@@ -1,6 +1,7 @@
 import { PrismaClient, SubscriptionPlanCode, UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { env } from "../src/lib/env";
+import { ensureActiveSubscription } from "../src/lib/subscriptions";
 
 const prisma = new PrismaClient();
 
@@ -133,25 +134,7 @@ async function main() {
     });
   }
 
-  const freePlan = await prisma.subscriptionPlan.findUnique({ where: { code: SubscriptionPlanCode.FREE } });
-  if (freePlan) {
-    const existing = await prisma.subscription.findFirst({ where: { userId: user.id, status: "ACTIVE" } });
-    if (!existing) {
-      const start = new Date();
-      const end = new Date(start);
-      end.setDate(end.getDate() + (freePlan.durationDays ?? 30));
-      await prisma.subscription.create({
-        data: {
-          userId: user.id,
-          planId: freePlan.id,
-          status: "ACTIVE",
-          startsAt: start,
-          endsAt: end,
-          remainingReservations: freePlan.monthlyQuota ?? 5,
-        },
-      });
-    }
-  }
+  await ensureActiveSubscription(user.id);
 
   const waterPoints = [
     {

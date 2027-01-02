@@ -87,6 +87,7 @@ export function RegisterForm() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setError(null);
 
     for (let i = 0; i < steps.length; i += 1) {
@@ -100,22 +101,30 @@ export function RegisterForm() {
     }
 
     setLoading(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(values),
+        signal: controller.signal,
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(data.error || "Nisy olana nitranga. Andramo indray.");
         return;
       }
-      router.push(data.verificationUrl || "/miditra?vaovao=1");
+      router.push(data.redirectTo || "/miditra?vaovao=1");
       router.refresh();
-    } catch {
-      setError("Tsy afaka nifandray tamin'ny lohamilina. Jereo ny tambajotrao.");
+    } catch (error) {
+      setError(
+        error instanceof Error && error.name === "AbortError"
+          ? "Lany fotoana ny fangatahana. Andramo indray."
+          : "Tsy afaka nifandray tamin'ny lohamilina. Jereo ny tambajotrao.",
+      );
     } finally {
+      clearTimeout(timeout);
       setLoading(false);
     }
   }

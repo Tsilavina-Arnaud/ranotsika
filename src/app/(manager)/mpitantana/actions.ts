@@ -8,6 +8,7 @@ import { getOrCreateTodayQueue, serviceDayStart, ticketCodeFor, refundEntryQuota
 import { publishQueueEvent } from "@/lib/events";
 import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
 import { mgPhoneRegex, normalizeMgPhone } from "@/lib/validation";
+import { isManagerAssignedTo } from "@/lib/manager-scope";
 
 export type PhysicalState = { error?: string; success?: string };
 
@@ -18,10 +19,9 @@ async function requireManager() {
 }
 
 async function assertManagerOwns(managerId: string, waterPointId: string) {
-  const link = await prisma.waterPointManager.findUnique({
-    where: { userId_waterPointId: { userId: managerId, waterPointId } },
-  });
-  if (!link) throw new Error("Tsy ianao no tompon'andraikitra amin'ity toerana ity.");
+  if (!(await isManagerAssignedTo(managerId, waterPointId))) {
+    throw new Error("Tsy ianao no tompon'andraikitra amin'ity toerana ity.");
+  }
 }
 
 function revalidateManager(waterPointId?: string) {

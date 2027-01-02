@@ -63,6 +63,11 @@ test("manager searches recipients in the panel with pagination and starts a conv
   await page.getByLabel(/telefaona/i).fill("0330000000");
   await page.getByLabel("Tenimiafina", { exact: true }).fill("Manager@12345");
   await page.getByRole("button", { name: /miditra/i }).click();
+  await expect(page).toHaveURL(/\/ovaina-tenimiafina$/);
+  await page.getByLabel("Tenimiafina ankehitriny").fill("Manager@12345");
+  await page.getByLabel("Tenimiafina vaovao", { exact: true }).fill("Manager@12345");
+  await page.getByLabel("Averina ny tenimiafina vaovao").fill("Manager@12345");
+  await page.getByRole("button", { name: /manolova tenimiafina/i }).click();
   await expect(page).toHaveURL(/\/mpitantana$/);
 
   await page.getByRole("navigation", { name: "Fizarana amin’ny sisiny" }).getByRole("link", { name: "Hafatra", exact: true }).click();

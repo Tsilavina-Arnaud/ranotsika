@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo } from "react";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { dateKeyInServiceTimeZone, serviceMidnightFromDateKey } from "@/lib/timezone";
 import { submitManualPaymentAction, type PaymentState } from "./actions";
 import { Alert } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,9 @@ export function PaymentForm({
 }) {
   const [state, action, pending] = useActionState(submitManualPaymentAction, initialState);
   const { todayDate, minDate } = useMemo(() => {
-    const timeZone = "Africa/Antananarivo";
-    const todayDate = formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd");
-    const midnight = fromZonedTime(`${todayDate}T00:00:00`, timeZone);
-    const minDate = formatInTimeZone(new Date(midnight.getTime() - 30 * 86_400_000), timeZone, "yyyy-MM-dd");
+    const todayDate = dateKeyInServiceTimeZone(new Date());
+    const midnight = serviceMidnightFromDateKey(todayDate);
+    const minDate = dateKeyInServiceTimeZone(new Date(midnight.getTime() - 30 * 86_400_000));
     return { todayDate, minDate };
   }, []);
 

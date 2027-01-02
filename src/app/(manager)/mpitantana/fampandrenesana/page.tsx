@@ -8,6 +8,7 @@ import { NotificationsList } from "@/components/realtime/notifications-list";
 import { AnnouncementForm } from "@/components/realtime/announcement-form";
 import { parsePage } from "@/lib/admin-table";
 import { serializeNotification } from "@/lib/realtime/notifications";
+import { getManagedWaterPoints } from "@/lib/manager-scope";
 
 const PER_PAGE = 15;
 
@@ -23,13 +24,9 @@ export default async function ManagerNotificationsPage({ searchParams }: { searc
     prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, skip: (currentPage - 1) * PER_PAGE, take: PER_PAGE }),
     prisma.notification.count({ where }),
     prisma.notificationPreference.findUnique({ where: { userId: session.id } }),
-    prisma.waterPointManager.findMany({
-      where: { userId: session.id },
-      select: { waterPoint: { select: { id: true, name: true } } },
-      orderBy: { waterPoint: { name: "asc" } },
-    }),
+    getManagedWaterPoints(session.id),
   ]);
-  const waterPoints = managerLinks.map((link) => link.waterPoint);
+  const waterPoints = managerLinks.map((link) => ({ id: link.waterPoint.id, name: link.waterPoint.name }));
 
   return (
     <div className="space-y-7">

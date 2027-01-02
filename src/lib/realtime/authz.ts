@@ -31,7 +31,7 @@ export async function recipientScopeWhere(session: AuthSession): Promise<Prisma.
 
   if (session.role === "MANAGER") {
     const managed = await prisma.waterPointManager.findMany({
-      where: { userId: session.id },
+      where: { userId: session.id, waterPoint: { deletedAt: null } },
       select: { waterPointId: true },
     });
     const waterPointIds = managed.map((m) => m.waterPointId);

@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { serviceDayStart } from "@/lib/format";
 import { ACTIVE_ENTRY_STATUSES } from "@/lib/queue";
+import { BOOKING_CUTOFF_SETTING_KEY } from "@/lib/config";
 import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
 import { geocodeWaterPointAddress } from "@/lib/geocoding";
 import { backfillWaterPointCoordinates } from "@/features/water-points/geocode-backfill";
@@ -116,6 +117,8 @@ function revalidateAdmin(slug?: string) {
     "/app/kaontiko",
     "/app/fampandrenesana",
     "/app/famandrihanako",
+    "/app/famandrihana-vaovao",
+    "/app/toerana-fakana-rano",
   ];
   paths.forEach((path) => revalidatePath(path));
   if (slug) revalidatePath(`/toerana-fakana-rano/${slug}`);
@@ -392,7 +395,7 @@ export async function resetManagerPasswordAction(_: AdminActionState, formData: 
   });
   await audit(admin.id, "MANAGER_PASSWORD_RESET", "User", userId, { managerId: userId });
   revalidateAdmin();
-  return { success: "Tenimiafina tempory voaforona.", temporaryPassword };
+  return { success: "Tenimiafina vonjimaika voaforona.", temporaryPassword };
 }
 
 export async function setUserAccessAction(_: AdminActionState, formData: FormData): Promise<AdminActionState> {
@@ -600,6 +603,21 @@ export async function updatePaymentNumbersAction(_: AdminActionState, formData: 
   await audit(admin.id, "UPDATE_PAYMENT_NUMBERS", "PlatformSetting", "manual_payment_numbers", { MVOLA: mvola, AIRTEL_MONEY: airtel, ORANGE_MONEY: orange });
   revalidateAdmin();
   return { success: "Laharan'ny fandoavana nohavaozina." };
+}
+
+export async function updateBookingCutoffHourAction(_: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin();
+  const parsed = Number(formData.get("cutoffHour"));
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 23) return { error: "Ampidiro ora manan-kery eo anelanelan’ny 0 sy 23." };
+
+  await prisma.platformSetting.upsert({
+    where: { key: BOOKING_CUTOFF_SETTING_KEY },
+    update: { value: { hour: parsed } as never },
+    create: { key: BOOKING_CUTOFF_SETTING_KEY, value: { hour: parsed } as never },
+  });
+  await audit(admin.id, "UPDATE_BOOKING_CUTOFF_HOUR", "PlatformSetting", BOOKING_CUTOFF_SETTING_KEY, { hour: parsed });
+  revalidateAdmin();
+  return { success: `Voatahiry: ${String(parsed).padStart(2, "0")}:00.` };
 }
 
 export async function updateWaterPointAction(_: AdminActionState, formData: FormData): Promise<AdminActionState> {

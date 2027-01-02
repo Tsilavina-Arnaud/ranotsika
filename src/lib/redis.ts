@@ -1,5 +1,6 @@
 import { createClient, type RedisClientType } from "redis";
 import { env } from "@/lib/env";
+import { log } from "@/lib/logger";
 
 const CONNECT_TIMEOUT_MS = 1000;
 const COMMAND_TIMEOUT_MS = 1500;
@@ -33,7 +34,9 @@ export async function getRedis(): Promise<RedisClientType | null> {
     },
   });
   client.on("error", (error) => {
-    if (error.message && env.NODE_ENV !== "test") console.error("[redis]", error.message);
+    if (error.message && env.NODE_ENV !== "test") {
+      log("warn", "redis_client_error", { message: error.message.slice(0, 200) });
+    }
   });
 
   globalForRedis.redisConnect = withTimeout<RedisClientType | null>(
@@ -45,7 +48,7 @@ export async function getRedis(): Promise<RedisClientType | null> {
     null,
   )
     .catch((error) => {
-      console.error("[redis] connection failed", error.message);
+      log("error", "redis_connection_failed", { message: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
       return null;
     })
     .then(async (connected) => {
@@ -66,7 +69,20 @@ export async function redisCommand<T>(fn: (client: RedisClientType) => Promise<T
   try {
     return await withTimeout<T | null>(fn(client), COMMAND_TIMEOUT_MS, null);
   } catch (error) {
-    console.error("[redis] command failed", error);
+    log("error", "redis_command_failed", { message: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
     return null;
   }
+}
+
+export async function deleteRateLimitKeys(prefixes: string[], maxKeys = 100): Promise<number> {
+  const matched = await redisCommand(async (client) => {
+    const keys: string[] = [];
+    for await (const key of client.scanIterator({ MATCH: "rl:*", COUNT: 100 })) {
+      if (prefixes.some((prefix) => key.startsWith(prefix))) keys.push(key);
+      if (keys.length >= maxKeys) break;
+    }
+    return keys;
+  });
+  if (!matched || matched.length === 0) return 0;
+  return (await redisCommand((client) => client.del(matched))) ?? 0;
 }

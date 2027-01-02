@@ -7,8 +7,7 @@ import { getSession } from "@/lib/auth";
 import { normalizeMgPhone } from "@/lib/validation";
 import { generatePaymentReference } from "@/lib/payments/service";
 import { auditLog } from "@/lib/audit";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import { APP_TIMEZONE } from "@/lib/format";
+import { dateKeyInServiceTimeZone, serviceMidnightFromDateKey } from "@/lib/timezone";
 import { dispatchLatestNotifications } from "@/lib/realtime/notifications";
 
 export type PaymentState = { error?: string; success?: string };
@@ -21,7 +20,7 @@ function normalizeReference(value: string) {
 
 function transferDateValue(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = fromZonedTime(`${value}T00:00:00`, APP_TIMEZONE);
+  const date = serviceMidnightFromDateKey(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -46,7 +45,7 @@ export async function submitManualPaymentAction(_: PaymentState, formData: FormD
 
   const transferDate = transferDateValue(transferDateRaw);
   if (!transferDate) return { error: "Tsy mety ny daty nandefasana." };
-  const today = fromZonedTime(formatInTimeZone(new Date(), APP_TIMEZONE, "yyyy-MM-dd") + "T00:00:00", APP_TIMEZONE);
+  const today = serviceMidnightFromDateKey(dateKeyInServiceTimeZone(new Date()));
   if (transferDate > today) return { error: "Tsy azo tsara ny daty ho any ambony." };
   if (transferDate < new Date(today.getTime() - 30 * 86_400_000)) return { error: "Tsy azo tsara ny daty lasa > 30 andro." };
 
